@@ -1,11 +1,22 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { type TaskRow, listTasks, syncNow } from "./api";
 import DetailPane from "./ui/DetailPane";
-import Mark from "./ui/Mark";
 import ListPane from "./ui/ListPane";
+import Mark from "./ui/Mark";
 import SettingsSheet from "./ui/SettingsSheet";
 import "./ui/styles/tokens.css";
 import "./ui/styles/shell.css";
+
+const PanelIcon = ({ side = "left" }: { side?: "left" | "right" }) => (
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <rect x="2" y="3" width="12" height="10" rx="2" stroke="currentColor" strokeWidth="1.3" />
+    {side === "left" ? (
+      <path d="M6.4 3v10" stroke="currentColor" strokeWidth="1.3" />
+    ) : (
+      <path d="M9.6 3v10" stroke="currentColor" strokeWidth="1.3" />
+    )}
+  </svg>
+);
 
 export default function App() {
   const [rows, setRows] = useState<TaskRow[]>([]);
@@ -13,19 +24,23 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [status, setStatus] = useState("Загрузка…");
   const [onlyMine, setOnlyMine] = useState(true);
+  const [collapsed, setCollapsed] = useState(false);
+  const [project, setProject] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     const list = await listTasks({
       mine_only: onlyMine,
-      project: null,
+      project,
       board: null,
       query: null,
     });
     setRows(list);
     setStatus(`${list.length} задач`);
-  }, [onlyMine]);
+  }, [onlyMine, project]);
 
   const sync = useCallback(async () => {
+    setBusy(true);
     setStatus("Синхронизация…");
     try {
       const reports = await syncNow();
@@ -33,11 +48,13 @@ export default function App() {
       setStatus(
         failed.length
           ? `Ошибка: ${failed[0].project_id} — ${failed[0].error}`
-          : `Синхронизировано: ${reports.reduce((n, r) => n + r.updated, 0)}`,
+          : `Обновлено: ${reports.reduce((n, r) => n + r.updated, 0)}`,
       );
       await load();
     } catch (e) {
       setStatus(String(e));
+    } finally {
+      setBusy(false);
     }
   }, [load]);
 
@@ -45,39 +62,106 @@ export default function App() {
     load().catch((e) => setStatus(String(e)));
   }, [load]);
 
+  const projects = useMemo(() => {
+    const map = new Map<string, number>();
+    rows.forEach((r) => map.set(r.project_id, (map.get(r.project_id) ?? 0) + 1));
+    return [...map.entries()];
+  }, [rows]);
+
   return (
-    <div className="app">
-      <aside className="pane sidebar">
-        <div className="pane-head brand" data-tauri-drag-region>
-          <Mark size={22} />
-          <span>Heron</span>
-        </div>
-        <div className="pane-body">
-          <button className={`scope ${onlyMine ? "on" : ""}`} onClick={() => setOnlyMine(!onlyMine)}>
-            {onlyMine ? "✓ Только мои" : "Все задачи"}
+    <div className={`app ${collapsed ? "collapsed" : ""}`}>
+      <aside className={`pane sidebar ${collapsed ? "is-collapsed" : ""}`}>
+        <div className="side-top" data-tauri-drag-region>
+          {!collapsed && <span className="drag-fill" data-tauri-drag-region />}
+          <button
+            className="icon-btn"
+            aria-label={collapsed ? "Показать панель" : "Скрыть панель"}
+            onClick={() => setCollapsed((v) => !v)}
+          >
+            <PanelIcon side={collapsed ? "right" : "left"} />
           </button>
-          <div className="sync-status">{status}</div>
         </div>
-        <button className="pane-foot" onClick={() => setSettingsOpen(true)}>
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-            <circle cx="7" cy="7" r="2.2" stroke="currentColor" strokeWidth="1.2" />
+
+        <div className="brand" data-tauri-drag-region>
+          <Mark size={22} />
+          {!collapsed && <span>Heron</span>}
+        </div>
+
+        <button className="primary-action" onClick={sync} disabled={busy} title="Синхронизировать">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <path
-              d="M7 1.2v1.6M7 11.2v1.6M1.2 7h1.6M11.2 7h1.6M2.9 2.9l1.1 1.1M10 10l1.1 1.1M11.1 2.9 10 4M4 10l-1.1 1.1"
+              d="M13 8a5 5 0 1 1-1.6-3.7M13 2.6V5.2h-2.6"
               stroke="currentColor"
-              strokeWidth="1.2"
+              strokeWidth="1.4"
               strokeLinecap="round"
+              strokeLinejoin="round"
             />
           </svg>
-          Настройки
+          {!collapsed && <span>{busy ? "Синхронизация…" : "Синхронизировать"}</span>}
         </button>
+
+        <nav className="side-nav">
+          <button
+            className={`nav-item ${onlyMine ? "on" : ""}`}
+            onClick={() => setOnlyMine((v) => !v)}
+            title="Только мои задачи"
+          >
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path
+                d="M2.5 5.2l1.8 1.8L8 3.4M2.5 11.2l1.8 1.8L8 9.4M9.6 6h4M9.6 12h4"
+                stroke="currentColor"
+                strokeWidth="1.3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            {!collapsed && <span>Только мои</span>}
+          </button>
+        </nav>
+
+        {!collapsed && (
+          <div className="side-section">
+            <div className="side-head">Проекты</div>
+            <button className={`nav-item ${project === null ? "on" : ""}`} onClick={() => setProject(null)}>
+              <span className="dot" />
+              <span>Все</span>
+              <span className="count">{rows.length}</span>
+            </button>
+            {projects.map(([id, count]) => (
+              <button
+                key={id}
+                className={`nav-item ${project === id ? "on" : ""}`}
+                onClick={() => setProject(id)}
+              >
+                <span className="dot" />
+                <span>{id}</span>
+                <span className="count">{count}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="side-foot">
+          <button className="nav-item" onClick={() => setSettingsOpen(true)} title="Настройки">
+            <svg width="15" height="15" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+              <circle cx="7" cy="7" r="2.2" stroke="currentColor" strokeWidth="1.2" />
+              <path
+                d="M7 1.2v1.6M7 11.2v1.6M1.2 7h1.6M11.2 7h1.6M2.9 2.9l1.1 1.1M10 10l1.1 1.1M11.1 2.9 10 4M4 10l-1.1 1.1"
+                stroke="currentColor"
+                strokeWidth="1.2"
+                strokeLinecap="round"
+              />
+            </svg>
+            {!collapsed && <span>Настройки</span>}
+          </button>
+          {!collapsed && <div className="sync-status">{status}</div>}
+        </div>
       </aside>
 
       <section className="pane">
         <div className="pane-head">
           <span>Задачи</span>
-          <button className="sync-btn" onClick={sync}>
-            Синхронизировать
-          </button>
+          <span className="pane-sub">{status}</span>
         </div>
         <ListPane rows={rows} selected={selected} onSelect={setSelected} />
       </section>
