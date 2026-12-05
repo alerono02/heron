@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { type DigestItem, type TaskRow, getDigest, listTasks, syncNow } from "./api";
 import DetailPane from "./ui/DetailPane";
 import Digest from "./ui/Digest";
+import { BoardView, MatrixView } from "./ui/views";
 import ListPane from "./ui/ListPane";
 import Mark from "./ui/Mark";
 import SettingsSheet from "./ui/SettingsSheet";
@@ -23,6 +24,7 @@ const PanelIcon = ({ side = "left" }: { side?: "left" | "right" }) => (
 export default function App() {
   const [rows, setRows] = useState<TaskRow[]>([]);
   const [digest, setDigest] = useState<DigestItem[]>([]);
+  const [mode, setMode] = useState<"list" | "board" | "matrix">("list");
   const [selected, setSelected] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [status, setStatus] = useState("Загрузка…");
@@ -180,11 +182,24 @@ export default function App() {
       <section className="pane">
         <div className="pane-head">
           <span>Задачи</span>
+          <div className="seg">
+            {(["list", "board", "matrix"] as const).map((m) => (
+              <button key={m} className={mode === m ? "on" : ""} onClick={() => setMode(m)}>
+                {m === "list" ? "Список" : m === "board" ? "Доска" : "Матрица"}
+              </button>
+            ))}
+          </div>
           <span className="pane-sub">{status}</span>
         </div>
         <div className="list-wrap">
-          <Digest items={digest} onSelect={setSelected} />
-          <ListPane rows={rows} selected={selected} onSelect={setSelected} />
+          {mode === "list" && (
+            <>
+              <Digest items={digest} onSelect={setSelected} />
+              <ListPane rows={rows} selected={selected} onSelect={setSelected} />
+            </>
+          )}
+          {mode === "board" && <BoardView rows={rows} selected={selected} onSelect={setSelected} />}
+          {mode === "matrix" && <MatrixView rows={rows} selected={selected} onSelect={setSelected} />}
         </div>
       </section>
 

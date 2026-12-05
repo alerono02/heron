@@ -531,3 +531,22 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.seg { display: flex; gap: 2px; margin-left: 12px; }
+.seg button { padding: 2px 8px; border-radius: 6px; font-size: 11px; color: var(--t3); text-transform: none; letter-spacing: 0; }
+.seg button.on { background: var(--raise2); color: var(--t1); }
+.kanban { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; padding: 10px; align-items: start; }
+.kcol { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.kcol-h { display: flex; gap: 8px; font-size: 9.5px; letter-spacing: .13em; text-transform: uppercase; color: var(--t3); padding: 4px 2px; }
+.kcol-h .count { letter-spacing: 0; color: var(--t4); }
+.kcard { display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 8px 9px; border-radius: 6px; border: 1px solid var(--line2); background: var(--raise); }
+.kcard.on { border-color: var(--line); background: var(--raise2); }
+.kcard-key { font-family: ui-monospace, Menlo, monospace; font-size: 10px; color: var(--t3); }
+.kcard-title { font-size: 12.5px; color: var(--t1); }
+.kcard-meta { font-size: 10.5px; color: var(--t3); }
+.mtable { display: grid; grid-template-columns: 140px repeat(3, minmax(0,1fr)); gap: 1px; padding: 10px; font-size: 11px; }
+.mh { font-size: 9.5px; letter-spacing: .13em; text-transform: uppercase; color: var(--t3); padding: 6px 4px; }
+.mrow { display: contents; }
+.mrh { display: flex; gap: 8px; align-items: center; padding: 6px 4px; color: var(--t2); font-size: 12px; }
+.mrh .count { color: var(--t4); font-size: 10.5px; }
+.mcell { padding: 4px; display: flex; flex-direction: column; gap: 5px; border-left: 1px solid var(--line2); }
+.mtot .mrh { color: var(--t1); font-weight: 600; }
