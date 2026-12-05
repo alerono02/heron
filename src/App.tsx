@@ -39,25 +39,27 @@ export default function App() {
   const [jira, setJira] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  /// Все задачи без фильтров по проекту/доске — для стабильного сайдбара.
+  const [allRows, setAllRows] = useState<TaskRow[]>([]);
 
   const load = useCallback(async () => {
-    const list = await listTasks({
-      mine_only: onlyMine,
-      project,
-      jira_project: jira,
-      board,
-      query: null,
-    });
+    const [list, everything] = await Promise.all([
+      listTasks({ mine_only: onlyMine, project, jira_project: jira, board, query: null }),
+      // сайдбар не должен зависеть от выбранной доски: счётчики и дерево
+      // строятся по полному набору
+      listTasks({ mine_only: onlyMine, project: null, jira_project: null, board: null, query: null }),
+    ]);
     setRows(list);
+    setAllRows(everything);
     setStatus(`${list.length} задач`);
     getDigest(onlyMine).then(setDigest).catch(() => setDigest([]));
-    const projectIds = [...new Set(list.map((r) => r.project_id))];
-    Promise.all(projectIds.map((id) => boardsGet(id, onlyMine).catch(() => []))).then((all) =>
-      setBoards(all.flat()),
-    );
     reviewTasks().then(setReview).catch(() => setReview([]));
     getSettings()
-      .then((s) => setProjectMeta(Object.fromEntries(s.projects.map((p) => [p.id, p]))))
+      .then((s) => {
+        setProjectMeta(Object.fromEntries(s.projects.map((p) => [p.id, p])));
+        return Promise.all(s.projects.map((p) => boardsGet(p.id, onlyMine).catch(() => [])));
+      })
+      .then((all) => setBoards(all.flat()))
       .catch(() => {});
     setSelected((cur) => cur ?? list[0]?.id ?? null);
     // base URL проектов для ссылок «Открыть в Jira»
@@ -98,7 +100,7 @@ export default function App() {
   // Подключение — зонтик, внутри него проекты Jira (PLAVNO / OIL / PH).
   const tree = useMemo(() => {
     const map = new Map<string, Map<string, number>>();
-    rows.forEach((r) => {
+    allRows.forEach((r) => {
       const conn = r.project_id;
       const sub = r.jira_project || conn;
       const subs = map.get(conn) ?? new Map<string, number>();
@@ -110,7 +112,7 @@ export default function App() {
       count: [...subs.values()].reduce((a, b) => a + b, 0),
       subs: [...subs.entries()].sort((a, b) => a[0].localeCompare(b[0])),
     }));
-  }, [rows]);
+  }, [allRows]);
 
   return (
     <div className={`app mode-${mode} ${collapsed ? "collapsed" : ""}`}>
@@ -189,7 +191,7 @@ export default function App() {
             >
               <span className="dot" />
               <span>Все</span>
-              <span className="count">{rows.length}</span>
+              <span className="count">{allRows.length}</span>
             </button>
             {tree.map((node) => {
               const single = node.subs.length === 1 && node.subs[0][0] === node.id;
