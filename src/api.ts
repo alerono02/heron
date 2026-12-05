@@ -87,3 +87,10 @@ export const taskTransitions = (taskId: string) =>
   invoke<Transition[]>("task_transitions", { taskId });
 export const taskTransition = (taskId: string, transitionId: string) =>
   invoke<void>("task_transition", { taskId, transitionId });
+
+export const getDraft = (taskId: string) =>
+  invoke<string | null>("comment_draft_get", { taskId });
+export const saveDraft = (taskId: string, text: string) =>
+  invoke<void>("comment_draft_save", { taskId, text });
+export const sendComment = (taskId: string, text: string) =>
+  invoke<void>("comment_send", { taskId, text });

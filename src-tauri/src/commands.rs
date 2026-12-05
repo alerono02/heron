@@ -141,3 +141,23 @@ pub async fn task_transition(task_id: String, transition_id: String) -> Result<(
         .await
         .map_err(|e| e.to_string())
 }
+
+#[tauri::command]
+pub fn comment_draft_get(task_id: String) -> Result<Option<String>, String> {
+    open_store()?.get_draft(&task_id).map_err(err)
+}
+
+#[tauri::command]
+pub fn comment_draft_save(task_id: String, text: String) -> Result<(), String> {
+    open_store()?.save_draft(&task_id, &text).map_err(err)
+}
+
+#[tauri::command]
+pub async fn comment_send(task_id: String, text: String) -> Result<(), String> {
+    let project = project_for_task(&task_id)?;
+    let token = secrets::load_token(&project.id).map_err(err)?;
+    let key = task_id.split(':').nth(1).unwrap_or_default().to_string();
+    let client = JiraClient::new(&project, token);
+    crate::comments::send(&client, &key, &text).await?;
+    open_store()?.clear_draft(&task_id).map_err(err)
+}

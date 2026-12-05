@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Composer from "./Composer";
 import { type TaskDetail, type Transition, getTask, taskTransition, taskTransitions } from "../api";
 
 const LABELS: Record<string, string> = {
@@ -139,6 +140,7 @@ export default function DetailPane({ taskId }: { taskId: string | null }) {
               </div>
             </aside>
           )}
+          <Composer taskId={detail.row.id} onSent={reload} />
         </div>
       </div>
     </div>

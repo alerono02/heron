@@ -158,6 +158,34 @@ impl JiraClient {
         parse_issue_value(&v, self.api_version())
     }
 
+    pub async fn post_json(&self, path: &str, payload: serde_json::Value) -> Result<Value> {
+        let url = format!("{}/{api}/{path}", self.base_url, api = self.api);
+        let resp = self
+            .http
+            .post(&url)
+            .header("Authorization", &self.auth)
+            .header("Accept", "application/json")
+            .json(&payload)
+            .send()
+            .await
+            .map_err(|e| JiraError::Network(e.to_string()))?;
+        let status = resp.status();
+        let text = resp.text().await.unwrap_or_default();
+        if !status.is_success() {
+            let message = serde_json::from_str::<Value>(&text)
+                .ok()
+                .and_then(|v| {
+                    v.get("errorMessages")
+                        .and_then(|m| m.get(0))
+                        .and_then(|m| m.as_str())
+                        .map(|s| s.to_string())
+                })
+                .unwrap_or_else(|| text.chars().take(300).collect());
+            return Err(JiraError::Http { status: status.as_u16(), message });
+        }
+        serde_json::from_str(&text).map_err(|e| JiraError::Parse(e.to_string()))
+    }
+
     pub async fn transition(&self, key: &str, transition_id: &str) -> Result<()> {
         let url = format!("{}/{api}/issue/{key}/transitions", self.base_url, api = self.api);
         let resp = self
