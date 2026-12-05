@@ -1,7 +1,8 @@
 import type { BoardInfo, TaskRow } from "../api";
 import { jiraColor, jiraLabel } from "./ListPane";
+import { plural } from "./ListHeader";
 
-type Projects = { id: string; color?: string | null }[];
+type Projects = { id: string; name?: string; color?: string | null }[];
 
 export type StatusKey = "todo" | "progress" | "done";
 export const STATUSES: { key: StatusKey; name: string }[] = [
@@ -107,7 +108,8 @@ export function BoardView({
     <div className="kanban">
       {STATUSES.map((s) => (
         <div className="kcol" key={s.key}>
-          <div className="kcol-h">
+          <div className={`kcol-h ${s.key}`}>
+            <span className="d" aria-hidden="true" />
             <span>{s.name}</span>
             <span className="count">{cols[s.key].length}</span>
           </div>
@@ -137,22 +139,29 @@ export function MatrixView({
   const projectOf = (boardId: string) =>
     projects.find((p) => boardId === p.id || boardId.startsWith(`${p.id}-`))?.id ??
     boardId.split("-")[0];
+  const projectLabel = (id: string) =>
+    projects.find((p) => p.id === id)?.name ?? jiraLabel(id, projects);
 
   // Строки матрицы — доски, как в прототипе. Задачи без доски не теряем.
-  const lines = boards.length
-    ? boards.map((b) => ({
-        id: b.id,
-        name: b.name,
-        project: projectOf(b.id),
-        cells: groupByStatus(rows.filter((r) => r.boards?.includes(b.id))),
-      }))
-    : [];
+  const lines: {
+    id: string;
+    name: string;
+    project: string;
+    color?: string | null;
+    cells: Record<StatusKey, TaskRow[]>;
+  }[] = boards.map((b) => ({
+    id: b.id,
+    name: b.name,
+    project: b.project_id ?? projectOf(b.id),
+    color: b.color,
+    cells: groupByStatus(rows.filter((r) => r.boards?.includes(b.id))),
+  }));
   const orphans = rows.filter((r) => !(r.boards?.length ?? 0));
   if (orphans.length) {
     lines.push({
       id: "__none",
       name: "Без доски",
-      project: orphans[0].jira_project || orphans[0].project_id,
+      project: orphans[0].project_id,
       cells: groupByStatus(orphans),
     });
   }
@@ -160,13 +169,13 @@ export function MatrixView({
   if (!lines.length) {
     for (const [project, items] of Object.entries(
       rows.reduce<Record<string, TaskRow[]>>((acc, r) => {
-        (acc[r.jira_project || r.project_id] ??= []).push(r);
+        (acc[r.project_id] ??= []).push(r);
         return acc;
       }, {}),
     )) {
       lines.push({
         id: project,
-        name: jiraLabel(project, projects),
+        name: projectLabel(project),
         project,
         cells: groupByStatus(items),
       });
@@ -178,9 +187,10 @@ export function MatrixView({
     progress: byProject.reduce((n, r) => n + r.cells.progress.length, 0),
     done: byProject.reduce((n, r) => n + r.cells.done.length, 0),
   };
+  const tasksWord = (n: number) => `${n} ${plural(n, "задача", "задачи", "задач")}`;
   return (
     <div className="mtable">
-      <div className="mh">Проект</div>
+      <div className="mh">Доска</div>
       {STATUSES.map((s) => (
         <div className="mh" key={s.key}>
           <span>{s.name}</span>
@@ -190,13 +200,18 @@ export function MatrixView({
       {byProject.map((r) => (
         <div className="mrow" key={r.id}>
           <div className="mrh">
-            <span className="dot" style={{ background: jiraColor(r.project, projects) }} />
+            <span
+              className="dot"
+              style={{
+                background: r.color ?? jiraColor(r.project, projects),
+              }}
+            />
             <span className="mrh-text">
-              {r.name !== r.project && <span className="p">{r.project}</span>}
+              <span className="p">{projectLabel(r.project)}</span>
               <span className="mrh-name">{r.name}</span>
             </span>
             <span className="count">
-              {r.cells.todo.length + r.cells.progress.length + r.cells.done.length}
+              {tasksWord(r.cells.todo.length + r.cells.progress.length + r.cells.done.length)}
             </span>
           </div>
           {STATUSES.map((s) => (

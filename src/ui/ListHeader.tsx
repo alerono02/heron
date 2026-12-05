@@ -34,15 +34,23 @@ export function listSubtitle({
   search = false,
   scoped = false,
   date = new Date(),
+  boards,
+  board = false,
 }: {
   count: number;
   updatedAt: Date | null;
   search?: boolean;
   scoped?: boolean;
   date?: Date;
+  boards?: number;
+  board?: boolean;
 }): string {
   const tail = `${countLabel(count)} · ${updatedLabel(updatedAt)}`;
   if (search) return `${scoped ? "в выбранном проекте" : "по всем проектам"} · ${tail}`;
+  if (board) return `доска · ${tail}`;
+  if (boards != null) {
+    return `${boards} ${plural(boards, "доска", "доски", "досок")} · ${tail}`;
+  }
   return `${weekdayDate(date)} · ${tail}`;
 }
 
@@ -53,6 +61,8 @@ export default function ListHeader({
   search = false,
   scoped = false,
   date = new Date(),
+  boards,
+  board = false,
 }: {
   title: string;
   count: number;
@@ -60,11 +70,15 @@ export default function ListHeader({
   search?: boolean;
   scoped?: boolean;
   date?: Date;
+  boards?: number;
+  board?: boolean;
 }) {
   return (
     <div className="list-h">
       <div className="t">{title}</div>
-      <div className="s">{listSubtitle({ count, updatedAt, search, scoped, date })}</div>
+      <div className="s">
+        {listSubtitle({ count, updatedAt, search, scoped, date, boards, board })}
+      </div>
     </div>
   );
 }

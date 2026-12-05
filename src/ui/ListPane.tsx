@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import type { TaskRow } from "../api";
-import { commitCountLabel } from "./code-links";
+import { commitCountLabel, relativeAge } from "./code-links";
 
 export function formatMeta(row: TaskRow): string {
   if (row.mr_num) return `${row.mr_num} → ${row.mr_target ?? "?"}`;
@@ -12,10 +12,16 @@ const COLORS = ["#6fc2bd", "#c39bf0", "#8fa3b8", "#d7b06a", "#9fb4d8"];
 
 export type ProjectLike = {
   id: string;
+  name?: string;
   color?: string | null;
   subprojects?: { key: string; name?: string | null; color?: string | null }[];
 };
 type Subprojects = ProjectLike[];
+
+/** Имя подключения для заголовка группы: «ABC · Payments», а не «ABC». */
+export function projectName(id: string, projects: Subprojects = []) {
+  return projects.find((p) => p.id === id)?.name ?? jiraLabel(id, projects);
+}
 
 /** Как показывать доску: имя из настроек компании или ключ Jira. */
 export function jiraLabel(key: string, projects: Subprojects = []) {
@@ -31,7 +37,7 @@ export function jiraColor(key: string, projects: Subprojects = []) {
     const sub = p.subprojects?.find((s) => s.key === key);
     if (sub?.color) return sub.color;
   }
-  return projectColor(key);
+  return projectColor(key, projects);
 }
 
 export function projectColor(id: string, projects: { id: string; color?: string | null }[] = []) {
@@ -45,21 +51,12 @@ export function projectColor(id: string, projects: { id: string; color?: string 
 function group(rows: TaskRow[]) {
   const map = new Map<string, TaskRow[]>();
   for (const r of rows) {
-    const key = r.jira_project || r.project_id;
+    const key = r.project_id;
     const list = map.get(key) ?? [];
     list.push(r);
     map.set(key, list);
   }
   return [...map.entries()];
-}
-
-function age(updated: string): string {
-  const t = Date.parse(updated.replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
-  if (Number.isNaN(t)) return "";
-  const days = Math.floor((Date.now() - t) / 86_400_000);
-  if (days <= 0) return "сегодня";
-  if (days === 1) return "1д";
-  return `${days}д`;
 }
 
 export default function ListPane({
@@ -128,7 +125,7 @@ export default function ListPane({
       {group(rows).map(([project, items]) => (
         <div key={project}>
           <div className="grp">
-            <span>{jiraLabel(project, projects)}</span>
+            <span>{projectName(project, projects)}</span>
             <span className="count">{items.length}</span>
           </div>
           {items.map((row) => (
@@ -179,7 +176,7 @@ export default function ListPane({
                   <i key={i} className={v ? "on" : ""} />
                 ))}
               </span>
-              <span className="ago">{age(row.updated)}</span>
+              <span className="ago">{relativeAge(row.updated)}</span>
             </button>
           ))}
         </div>

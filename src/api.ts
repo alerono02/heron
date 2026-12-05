@@ -5,7 +5,7 @@ const DEMO = typeof window !== "undefined" && !("__TAURI_INTERNALS__" in window)
 
 const demoRows: TaskRow[] = [
   {
-    id: "abc:ABC-412",
+    id: "ABC:ABC-412",
     key: "ABC-412",
     project_id: "ABC",
     title: "Починить ретрай в очереди",
@@ -18,7 +18,7 @@ const demoRows: TaskRow[] = [
     is_mine: true,
   },
   {
-    id: "abc:ABC-390",
+    id: "ABC:ABC-390",
     key: "ABC-390",
     project_id: "ABC",
     title: "Экспорт отчёта в CSV",
@@ -31,7 +31,7 @@ const demoRows: TaskRow[] = [
     is_mine: true,
   },
   {
-    id: "abc:ABC-401",
+    id: "ABC:ABC-401",
     key: "ABC-401",
     project_id: "ABC",
     title: "Убрать N+1 в биллинге",
@@ -44,7 +44,7 @@ const demoRows: TaskRow[] = [
     is_mine: true,
   },
   {
-    id: "plavno:PLAVNO-501",
+    id: "PLAVNO:PLAVNO-501",
     key: "PLAVNO-501",
     project_id: "PLAVNO",
     title: "QR-меню: вход и просмотр",
@@ -112,6 +112,7 @@ const demoDetail = (id: string): TaskDetail => ({
   ],
   epic_key: "ABC-100",
   epic_summary: "Биллинг: новый шлюз",
+  reporter: "Анна Ширшова",
   fields: [
     ["issuetype", "Тип", "Ошибка"],
     ["priority", "Приоритет", "Medium"],
@@ -183,7 +184,7 @@ demoRows.forEach((r, i) => {
 // ещё два проекта Jira на том же подключении — как в реальном Jira
 demoRows.push(
   {
-    id: "plavno:OIL-10",
+    id: "PLAVNO:OIL-10",
     key: "OIL-10",
     project_id: "PLAVNO",
     jira_project: "OIL",
@@ -197,7 +198,7 @@ demoRows.push(
     is_mine: true,
   },
   {
-    id: "plavno:PH-3",
+    id: "PLAVNO:PH-3",
     key: "PH-3",
     project_id: "PLAVNO",
     jira_project: "PH",
@@ -429,6 +430,7 @@ export interface TaskDetail {
   description_blocks: DescriptionBlock[];
   epic_key: string | null;
   epic_summary: string | null;
+  reporter: string | null;
   fields: [string, string, string][];
   events: { kind: string; from_value: string | null; to_value: string | null; author: string | null; at: string }[];
   links: TaskLink[];
@@ -463,24 +465,29 @@ export interface Transition {
   id: string;
   name: string;
   to_status: string;
+  to_status_category: string;
 }
 
 export const taskTransitions = (taskId: string) =>
   DEMO
     ? Promise.resolve([
-        { id: "31", name: "В работу", to_status: "In Progress" },
-        { id: "41", name: "Готово", to_status: "Done" },
+        { id: "31", name: "В работу", to_status: "In Progress", to_status_category: "progress" },
+        { id: "41", name: "Готово", to_status: "Done", to_status_category: "done" },
       ])
     : invoke<Transition[]>("task_transitions", { taskId });
 export const taskTransition = (taskId: string, transitionId: string) =>
-  invoke<void>("task_transition", { taskId, transitionId });
+  DEMO
+    ? Promise.reject(new Error("Демо-режим: смена статуса в Jira недоступна"))
+    : invoke<void>("task_transition", { taskId, transitionId });
 
 export const getDraft = (taskId: string) =>
   DEMO ? Promise.resolve("") : invoke<string | null>("comment_draft_get", { taskId });
 export const saveDraft = (taskId: string, text: string) =>
   DEMO ? Promise.resolve() : invoke<void>("comment_draft_save", { taskId, text });
 export const sendComment = (taskId: string, text: string) =>
-  invoke<void>("comment_send", { taskId, text });
+  DEMO
+    ? Promise.reject(new Error("Демо-режим: отправка комментария в Jira недоступна"))
+    : invoke<void>("comment_send", { taskId, text });
 
 export interface DigestItem {
   task_id: string;
@@ -492,9 +499,9 @@ export interface DigestItem {
 export const getDigest = (mineOnly: boolean) =>
   DEMO
     ? Promise.resolve<DigestItem[]>([
-        { task_id: "abc:ABC-401", key: "ABC-401", kind: "due_overdue", text: "просрочен на 3 дн." },
-        { task_id: "abc:ABC-412", key: "ABC-412", kind: "due_soon", text: "срок завтра" },
-        { task_id: "abc:ABC-390", key: "ABC-390", kind: "mr_opened", text: "!220 → develop ждёт ревью" },
+        { task_id: "ABC:ABC-401", key: "ABC-401", kind: "due_overdue", text: "просрочен на 3 дн." },
+        { task_id: "ABC:ABC-412", key: "ABC-412", kind: "due_soon", text: "срок завтра" },
+        { task_id: "ABC:ABC-390", key: "ABC-390", kind: "mr_opened", text: "!220 → develop ждёт ревью" },
       ])
     : invoke<DigestItem[]>("digest_get", { mineOnly });
 
@@ -519,6 +526,8 @@ export interface BoardInfo {
   count: number;
   color?: string | null;
   jira_project?: string | null;
+  /** Подключение, которому принадлежит доска. */
+  project_id?: string | null;
 }
 
 export const boardsGet = (projectId: string, mineOnly: boolean) =>

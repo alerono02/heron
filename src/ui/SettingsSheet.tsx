@@ -44,7 +44,7 @@ const hostOf = (url: string) => {
 
 const authLabel = (a: AuthMode) => (a === "cloud" ? "Cloud · email + токен" : "Data Center · PAT");
 
-const badge = (p: ProjectConfig) => (p.id || p.name || "?").slice(0, 2).toUpperCase();
+const badge = (p: ProjectConfig) => (p.id || p.name || "?").slice(0, 1).toUpperCase();
 
 type Notify = {
   interval: string;
@@ -152,10 +152,12 @@ export default function SettingsSheet({
     });
 
   const boardName = (p: ProjectConfig) =>
-    (p.subprojects ?? [])
-      .map((s) => s.name || s.key)
-      .concat((knownBoards[p.id] ?? []).filter((k) => !(p.subprojects ?? []).some((s) => s.key === k)))
-      .join(" · ");
+    p.boards.length
+      ? p.boards.map((b) => b.name).join(" · ")
+      : (p.subprojects ?? [])
+          .map((s) => s.name || s.key)
+          .concat((knownBoards[p.id] ?? []).filter((k) => !(p.subprojects ?? []).some((s) => s.key === k)))
+          .join(" · ");
 
   const submit = async () => {
     setError(null);

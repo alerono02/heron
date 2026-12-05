@@ -47,6 +47,12 @@ button {
   cursor: pointer;
 }
 
+:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
 .app {
   display: grid;
   grid-template-columns: 250px 400px 1fr;
@@ -85,5 +91,5 @@ button {
 }
 
 .sidebar {
-  background: #22222a;
+  background: #2c2c35;
 }

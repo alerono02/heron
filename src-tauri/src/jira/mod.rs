@@ -31,6 +31,8 @@ pub struct Transition {
     pub id: String,
     pub name: String,
     pub to_status: String,
+    /// `todo` / `progress` / `done` — для цвета в меню.
+    pub to_status_category: String,
 }
 
 /// Кусок inline-текста с разметкой ADF. `marks` — только те, что нужны
@@ -393,6 +395,18 @@ impl JiraClient {
                     .and_then(|n| n.as_str())
                     .unwrap_or_default()
                     .to_string(),
+                to_status_category: match t
+                    .get("to")
+                    .and_then(|to| to.get("statusCategory"))
+                    .and_then(|c| c.get("key"))
+                    .and_then(|k| k.as_str())
+                    .unwrap_or("indeterminate")
+                {
+                    "new" => "todo",
+                    "done" => "done",
+                    _ => "progress",
+                }
+                .to_string(),
             })
             .collect())
     }

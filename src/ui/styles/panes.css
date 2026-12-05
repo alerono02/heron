@@ -1222,3 +1222,267 @@
     box-shadow: 0 30px 70px rgba(0, 0, 0, 0.6);
   }
 }
+
+/* --- P2: типографика и плотность по прототипу --- */
+.grp {
+  justify-content: space-between;
+  padding: 14px 6px 6px;
+  font-size: 11.5px;
+  color: #8f8f9b;
+}
+.grp .count {
+  font-size: 12.5px;
+  color: #8a8a96;
+}
+.row {
+  padding: 10px 8px;
+  border-radius: 10px;
+}
+.row.on {
+  border-color: transparent;
+}
+.row .k {
+  font-size: 12px;
+  letter-spacing: 0;
+}
+.row .ti {
+  font-size: 14.5px;
+  color: #e9e9ee;
+}
+.row-meta {
+  font-size: 12.5px;
+}
+.row .ago {
+  font-size: 11.5px;
+}
+
+.digest {
+  margin: 6px 6px 4px;
+  padding: 10px 11px;
+  border-radius: 0 var(--r1) var(--r1) 0;
+}
+.digest-row {
+  font-size: 13.5px;
+  line-height: 1.35;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+.digest-key {
+  font-size: 12px;
+}
+.digest-row .digest-dot,
+.popover-row .digest-dot {
+  display: none;
+}
+
+.d-scroll {
+  padding: 0 26px 24px;
+}
+.d-head {
+  padding: 18px 0 0;
+}
+.d-head h1 {
+  font-size: 28px;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  margin: 9px 0 10px;
+  max-width: 24ch;
+}
+.crumb {
+  font-size: 12.5px;
+}
+.meta-line {
+  gap: 5px 9px;
+  font-size: 12.5px;
+  color: #8a8a95;
+}
+.desc {
+  max-width: 60ch;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: #a7a7b1;
+}
+.desc strong,
+.desc b {
+  color: #e4e4ea;
+  font-weight: 600;
+}
+.desc.clamped {
+  max-height: 9.6em;
+}
+.codewrap {
+  margin-top: 16px;
+  padding: 12px 14px;
+}
+.codewrap .h,
+.tl-plain .h {
+  margin-bottom: 10px;
+  font-size: 11px;
+  color: #9a9aa6;
+}
+.ev {
+  position: relative;
+  grid-template-columns: 66px minmax(0, 1fr);
+  gap: 12px;
+  padding-bottom: 11px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #9c9ca6;
+}
+.ev::before {
+  content: "";
+  position: absolute;
+  left: 59px;
+  top: 14px;
+  bottom: 0;
+  width: 1px;
+  background: var(--line);
+}
+.ev:last-child::before {
+  display: none;
+}
+.ev .who {
+  font-size: 13.5px;
+}
+.ev .what {
+  position: relative;
+  padding-left: 14px;
+}
+.ev .what::before {
+  content: "";
+  position: absolute;
+  left: -2px;
+  top: 5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #3a3a44;
+  outline: 3px solid var(--surface);
+}
+.ev:last-child .what::before {
+  background: #5c5c68;
+}
+.ev .when {
+  color: #9a9aa6;
+  font-size: 12.5px;
+  margin-left: 6px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.stbtn {
+  height: 23px;
+  padding: 0 7px 0 8px;
+  border-radius: 6px;
+  gap: 7px;
+  font-size: 12.5px;
+}
+.stbtn .dot-st {
+  width: 5px;
+  height: 5px;
+}
+.stbtn .caret {
+  color: #9a9aa6;
+}
+.menu .mi {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #c6c6d0;
+  font-size: 13.5px;
+  text-align: left;
+}
+.menu .mi:hover {
+  background: #31313b;
+  color: var(--t1);
+}
+.menu .mi .to {
+  margin-left: auto;
+  color: var(--t3);
+  font-size: 12px;
+}
+.menu .mi .chk {
+  margin-left: auto;
+  color: var(--info);
+}
+.menu .mi.current {
+  cursor: default;
+}
+.menu .mi.muted {
+  color: #8a8a95;
+  font-size: 13px;
+}
+.menu .sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: #33333c;
+}
+
+.kcol-h .d {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex: none;
+}
+.kcol-h.todo .d {
+  background: #6a6a76;
+}
+.kcol-h.progress .d {
+  background: var(--info);
+}
+.kcol-h.done .d {
+  background: var(--good);
+}
+.app.mode-board .d-head h1,
+.app.mode-matrix .d-head h1 {
+  font-size: 20px;
+}
+.app.mode-board .desc,
+.app.mode-matrix .desc {
+  font-size: 13.5px;
+}
+.mtable {
+  grid-auto-rows: max-content;
+}
+.mrh {
+  align-items: flex-start;
+}
+.mrh .count {
+  white-space: nowrap;
+  font-size: 11.5px;
+}
+.mrh-name {
+  font-size: 13px;
+}
+.mrh-text .p {
+  font-size: 10.5px;
+}
+.mrh .dot {
+  margin-top: 4px;
+}
+
+.jf-h {
+  font-size: 11px;
+  color: #9a9aa6;
+}
+.jf-h span {
+  font-size: 12px;
+  color: #8a8a96;
+}
+.jf {
+  font-size: 12px;
+}
+.epicrow {
+  font-size: 13.5px;
+}
+.epicrow .el {
+  font-size: 11px;
+  color: #9a9aa6;
+}
+

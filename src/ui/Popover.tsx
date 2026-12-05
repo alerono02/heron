@@ -48,7 +48,7 @@ export default function Popover() {
   };
 
   return (
-    <div className="popover">
+    <div className="popover" role="dialog" aria-label="Что на мне">
       <div className="popover-head">
         <div>
           <div className="popover-title">Что на мне</div>

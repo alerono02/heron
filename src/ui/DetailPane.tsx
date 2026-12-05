@@ -9,6 +9,7 @@ import {
 import Composer from "./Composer";
 import Description, { blocksText, plainBlocks } from "./Description";
 import { groupCodeLinks, mrLabel, mrStateLabel, relativeAge } from "./code-links";
+import { plural } from "./ListHeader";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { jiraColor, jiraLabel } from "./ListPane";
 
@@ -46,16 +47,6 @@ const label = (k: string) => LABELS[k] ?? k.replace(/^customfield_\d+$/, "Пол
 const labelOf = (id: string, name?: string) =>
   name && name !== id ? name : label(id);
 
-/** Просроченный срок — коррал, близкий — янтарный. */
-function dueClass(due: string) {
-  const day = Date.parse(`${due.slice(0, 10)}T00:00:00`);
-  if (Number.isNaN(day)) return "";
-  const left = Math.round((day - new Date().setHours(0, 0, 0, 0)) / 86_400_000);
-  if (left < 0) return "due-late";
-  if (left <= 3) return "due-soon";
-  return "";
-}
-
 export default function DetailPane({
   taskId,
   baseUrl = "",
@@ -89,6 +80,24 @@ export default function DetailPane({
     reload();
   }, [reload]);
 
+  // Меню статуса закрывается по Esc и клику вне, как в прототипе.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      const target = e.target as Element | null;
+      if (!target?.closest(".status-wrap")) setMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
+
   if (!taskId) {
     return (
       <div className="empty" style={{ margin: "auto" }}>
@@ -121,6 +130,8 @@ export default function DetailPane({
   const comments = detail.events.filter((e) => e.kind === "comment");
   const links = detail.links;
   const code = groupCodeLinks(links);
+  // Jira иногда предлагает переход в тот же статус — не дублируем текущий.
+  const availableTransitions = transitions.filter((t) => t.to_status !== row.status);
   const [left, right] = fieldsToRows(detail.fields);
   const blocks =
     detail.description_blocks?.length
@@ -155,16 +166,46 @@ export default function DetailPane({
             <button
               className={`stbtn st-${row.status_category}`}
               onClick={() => setMenuOpen((v) => !v)}
+              aria-haspopup="listbox"
+              aria-expanded={menuOpen}
             >
-              <span className="dot" />
-              {row.status}
+              <span className={`dot-st ${row.status_category}`} />
+              <span className={`st st-${row.status_category}`}>{row.status}</span>
+              <svg className="caret" width="8" height="8" viewBox="0 0 8 8" fill="none" aria-hidden="true">
+                <path
+                  d="M1.5 3 4 5.5 6.5 3"
+                  stroke="currentColor"
+                  strokeWidth="1.1"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
             </button>
             {menuOpen && (
-              <div className="menu">
-                {transitions.length === 0 && <div className="menu-empty">Jira не предлагает переходов</div>}
-                {transitions.map((t) => (
+              <div className="menu" role="listbox" aria-label="Перевести статус">
+                <div className="mi current" role="option" aria-selected="true">
+                  <span className={`dot-st ${row.status_category}`} />
+                  <span className={`st st-${row.status_category}`}>{row.status}</span>
+                  <svg className="chk" width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+                    <path
+                      d="M1.7 5.2 3.9 7.4 8.3 2.9"
+                      stroke="currentColor"
+                      strokeWidth="1.3"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </div>
+                <div className="sep" />
+                {availableTransitions.length === 0 && (
+                  <div className="menu-empty">Jira не предлагает переходов</div>
+                )}
+                {availableTransitions.map((t) => (
                   <button
                     key={t.id}
+                    className="mi"
+                    role="option"
+                    aria-selected="false"
                     onClick={async () => {
                       setMenuOpen(false);
                       try {
@@ -175,10 +216,24 @@ export default function DetailPane({
                       }
                     }}
                   >
-                    {t.name}
-                    <span className="to">{t.to_status}</span>
+                    <span className={`dot-st ${t.to_status_category}`} />
+                    <span className={`st st-${t.to_status_category}`}>{t.to_status}</span>
+                    <span className="to">{t.name}</span>
                   </button>
                 ))}
+                {baseUrl && (
+                  <>
+                    <div className="sep" />
+                    <button
+                      className="mi muted"
+                      onClick={() =>
+                        openUrl(`${baseUrl.replace(/\/$/, "")}/browse/${row.key}`).catch(() => {})
+                      }
+                    >
+                      Открыть переходы в Jira…
+                    </button>
+                  </>
+                )}
               </div>
             )}
           </div>
@@ -187,29 +242,18 @@ export default function DetailPane({
         <h1>{row.title}</h1>
 
         <div className="meta-line">
-          <span>{row.is_mine ? "на мне" : "не на мне"}</span>
+          <span>{detail.reporter ?? (row.is_mine ? "на мне" : "не на мне")}</span>
           {row.updated && (
             <>
               <span className="mdot">·</span>
               <span>обновлено {formatDate(row.updated)}</span>
             </>
           )}
-          {row.due && (
-            <>
-              <span className="mdot">·</span>
-              <span className={dueClass(row.due)}>срок {formatDate(row.due)}</span>
-            </>
-          )}
           <span className="mdot">·</span>
           <span>
-            {comments.length} {comments.length === 1 ? "комментарий" : "комментариев"}
+            {comments.length}{" "}
+            {plural(comments.length, "комментарий", "комментария", "комментариев")}
           </span>
-          {detail.epic_key && (
-            <>
-              <span className="mdot">·</span>
-              <span>эпик {detail.epic_key}</span>
-            </>
-          )}
         </div>
 
         {blocks.length > 0 && (
@@ -280,7 +324,7 @@ export default function DetailPane({
                 <div className="who">{(e.author ?? "—").split(" ")[0]}</div>
                 <div className="what">
                   {e.to_value}
-                  <span className="when">{e.at.slice(0, 10)}</span>
+                  <span className="when">{formatDate(e.at)}</span>
                 </div>
               </div>
             ))}

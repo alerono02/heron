@@ -25,4 +25,14 @@ describe("ListHeader", () => {
     expect(updatedLabel(null)).toBe("обновлено —");
     expect(weekdayDate(new Date(2026, 11, 4))).toBe("пятница, 4 декабря");
   });
+
+  it("shows boards count for a project and board mark for a board view", () => {
+    const date = new Date(2026, 11, 4, 10, 42);
+    expect(listSubtitle({ count: 3, updatedAt: date, date, boards: 1 })).toContain(
+      "1 доска · 3 задачи",
+    );
+    expect(listSubtitle({ count: 3, updatedAt: date, date, board: true })).toContain(
+      "доска · 3 задачи",
+    );
+  });
 });

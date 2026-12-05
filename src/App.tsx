@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { type DigestItem, type ProjectConfig, type TaskRow, getDigest, getSettings, listTasks, reviewTasks, syncNow } from "./api";
+import { type BoardInfo, type DigestItem, type ProjectConfig, type TaskRow, getDigest, getSettings, listTasks, reviewTasks, syncNow } from "./api";
 import DetailPane from "./ui/DetailPane";
 import Digest from "./ui/Digest";
 import { BoardView, MatrixView } from "./ui/views";
@@ -194,7 +194,8 @@ export default function App() {
     return map;
   }, [allRows]);
 
-  // Подключение — зонтик, внутри него проекты Jira (PLAVNO / OIL / PH).
+  // Подключение — зонтик; под ним доски проекта. Если доски ещё не
+  // подтянуты, показываем Jira-проекты, чтобы дерево не пустело.
   const tree = useMemo(() => {
     const map = new Map<string, Map<string, number>>();
     allRows.forEach((r) => {
@@ -208,8 +209,27 @@ export default function App() {
       id,
       count: [...subs.values()].reduce((a, b) => a + b, 0),
       subs: [...subs.entries()].sort((a, b) => a[0].localeCompare(b[0])),
+      boards: (projectMeta[id]?.boards ?? []).map((b) => ({
+        ...b,
+        count: allRows.filter((r) => (r.boards ?? []).includes(b.id)).length,
+      })),
     }));
-  }, [allRows]);
+  }, [allRows, projectMeta]);
+
+  const allBoards = useMemo<BoardInfo[]>(
+    () =>
+      projectList.flatMap((p) =>
+        p.boards.map((b) => ({
+          id: b.id,
+          name: b.name,
+          count: allRows.filter((r) => (r.boards ?? []).includes(b.id)).length,
+          color: b.color ?? p.color ?? null,
+          jira_project: b.jira_project ?? p.id,
+          project_id: p.id,
+        })),
+      ),
+    [projectList, allRows],
+  );
 
   const boardName = useMemo(() => {
     if (!board) return null;
@@ -242,6 +262,16 @@ export default function App() {
   const visibleRows = showReview ? reviewRows : rows;
   const showDigest =
     mode === "list" && !appliedQuery && !showReview && !project && !jira && !board;
+
+  // id задачи — `project:KEY`; id настроек может отличаться регистром.
+  const selectedProjectId = selected?.split(":")[0] ?? null;
+  const selectedProject =
+    (selectedProjectId ? projectMeta[selectedProjectId] : undefined) ??
+    (selectedProjectId
+      ? Object.values(projectMeta).find(
+          (p) => p.id.toLowerCase() === selectedProjectId.toLowerCase(),
+        )
+      : undefined);
 
   // ↑/↓ по текущему списку, без перехвата стрелок в полях ввода.
   useEffect(() => {
@@ -320,6 +350,7 @@ export default function App() {
             className={`nav-item toggle ${onlyMine ? "on" : ""}`}
             onClick={() => setOnlyMine((v) => !v)}
             title="Только мои задачи"
+            aria-pressed={onlyMine}
           >
             <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <path
@@ -365,24 +396,51 @@ export default function App() {
                   <span>{projectMeta[node.id]?.name ?? node.id}</span>
                   <span className="count">{node.count}</span>
                 </button>
-                {node.subs
-                  .filter(([jp]) => jp !== node.id)
-                  .map(([jp, count]) => (
-                    <button
-                      key={jp}
-                      className={`nav-item sub ${jira === jp ? "on" : ""}`}
-                      onClick={() => {
-                        setProject(node.id);
-                        setJira(jp);
-                        setBoard(null);
-                        setShowReview(false);
-                      }}
-                    >
-                      <span className="dot" style={{ background: jiraColor(jp, projectList) }} />
-                      <span>{jiraLabel(jp, projectList)}</span>
-                      <span className="count">{count}</span>
-                    </button>
-                  ))}
+                {node.boards.length > 0
+                  ? node.boards.map((b) => (
+                      <button
+                        key={b.id}
+                        className={`nav-item sub ${board === b.id ? "on" : ""}`}
+                        onClick={() => {
+                          setProject(node.id);
+                          setJira(b.jira_project ?? null);
+                          setBoard(b.id);
+                          setShowReview(false);
+                        }}
+                        title={b.jql}
+                      >
+                        <span
+                          className="board-dot"
+                          style={{
+                            background:
+                              b.color ?? projectColor(node.id, projectList),
+                          }}
+                        />
+                        <span>{b.name}</span>
+                        <span className="count">{b.count}</span>
+                      </button>
+                    ))
+                  : node.subs
+                      .filter(([jp]) => jp !== node.id)
+                      .map(([jp, count]) => (
+                        <button
+                          key={jp}
+                          className={`nav-item sub ${jira === jp ? "on" : ""}`}
+                          onClick={() => {
+                            setProject(node.id);
+                            setJira(jp);
+                            setBoard(null);
+                            setShowReview(false);
+                          }}
+                        >
+                          <span
+                            className="dot"
+                            style={{ background: jiraColor(jp, projectList) }}
+                          />
+                          <span>{jiraLabel(jp, projectList)}</span>
+                          <span className="count">{count}</span>
+                        </button>
+                      ))}
               </div>
             ))}
             {review.length > 0 && (
@@ -423,9 +481,15 @@ export default function App() {
 
       <section className="pane">
         <div className="pane-head">
-          <div className="seg">
+          <div className="seg" role="tablist" aria-label="Вид">
             {(["list", "board", "matrix"] as const).map((m) => (
-              <button key={m} className={mode === m ? "on" : ""} onClick={() => setMode(m)}>
+              <button
+                key={m}
+                role="tab"
+                aria-selected={mode === m}
+                className={mode === m ? "on" : ""}
+                onClick={() => setMode(m)}
+              >
                 {m === "list" ? "Список" : m === "board" ? "Доска" : "Матрица"}
               </button>
             ))}
@@ -453,6 +517,12 @@ export default function App() {
           updatedAt={updatedAt}
           search={Boolean(appliedQuery)}
           scoped={scoped}
+          boards={
+            project && !board && !jira
+              ? projectMeta[project]?.boards.length
+              : undefined
+          }
+          board={Boolean(board)}
         />
         <div className="list-wrap">
           {mode === "list" && (
@@ -476,7 +546,13 @@ export default function App() {
             <BoardView rows={rows} selected={selected} onSelect={setSelected} projects={projectList} />
           )}
           {mode === "matrix" && (
-            <MatrixView rows={rows} selected={selected} onSelect={setSelected} projects={projectList} />
+            <MatrixView
+              rows={rows}
+              selected={selected}
+              onSelect={setSelected}
+              projects={projectList}
+              boards={allBoards}
+            />
           )}
         </div>
       </section>
@@ -486,7 +562,7 @@ export default function App() {
         <DetailPane
           taskId={selected}
           projects={projectList}
-          baseUrl={selected ? projectMeta[selected.split(":")[0]]?.base_url ?? "" : ""}
+          baseUrl={selectedProject?.base_url ?? ""}
         />
       </section>
 
