@@ -50,10 +50,12 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [showDone, setShowDone] = useState(false);
-  const [detailWidth, setDetailWidth] = useState(() => {
+  const [listDetailWidth, setListDetailWidth] = useState(() => {
     if (typeof window === "undefined") return 560;
     return Math.min(620, Math.max(380, window.innerWidth - 620));
   });
+  const [boardDetailWidth, setBoardDetailWidth] = useState(392);
+  const detailWidth = mode === "list" ? listDetailWidth : boardDetailWidth;
   const searchRef = useRef<HTMLInputElement>(null);
   const loadSeq = useRef(0);
   const dragRef = useRef<{ startX: number; startW: number } | null>(null);
@@ -348,8 +350,19 @@ export default function App() {
     return Math.min(max, Math.max(340, width));
   }, []);
 
+  const setActiveDetailWidth = useCallback(
+    (next: number | ((w: number) => number)) => {
+      if (mode === "list") setListDetailWidth(next);
+      else setBoardDetailWidth(next);
+    },
+    [mode],
+  );
+
   useEffect(() => {
-    const onResize = () => setDetailWidth((w) => clampDetailWidth(w));
+    const onResize = () => {
+      setListDetailWidth((w) => clampDetailWidth(w));
+      setBoardDetailWidth((w) => clampDetailWidth(w));
+    };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, [clampDetailWidth]);
@@ -423,7 +436,7 @@ export default function App() {
           <button
             className={`nav-item toggle ${showDone ? "on" : ""}`}
             onClick={() => setShowDone((v) => !v)}
-            title="Показать закрытые задачи"
+            title={showDone ? "Скрыть закрытые задачи" : "Показать закрытые задачи"}
             aria-pressed={showDone}
           >
             <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -637,6 +650,10 @@ export default function App() {
         role="separator"
         aria-orientation="vertical"
         aria-label="Изменить ширину списка и карточки"
+        aria-controls="detail-pane"
+        aria-valuemin={340}
+        aria-valuemax={Math.max(340, window.innerWidth - 250 - 326)}
+        aria-valuenow={Math.round(detailWidth)}
         tabIndex={0}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -645,7 +662,7 @@ export default function App() {
         onPointerMove={(e) => {
           const drag = dragRef.current;
           if (!drag) return;
-          setDetailWidth(clampDetailWidth(drag.startW + (drag.startX - e.clientX)));
+          setActiveDetailWidth(clampDetailWidth(drag.startW + (drag.startX - e.clientX)));
         }}
         onPointerUp={(e) => {
           dragRef.current = null;
@@ -661,11 +678,14 @@ export default function App() {
         onKeyDown={(e) => {
           if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
           e.preventDefault();
-          setDetailWidth((w) => clampDetailWidth(w + (e.key === "ArrowLeft" ? 20 : -20)));
+          setActiveDetailWidth((w) => clampDetailWidth(w + (e.key === "ArrowLeft" ? 20 : -20)));
         }}
       />
 
-      <section className="pane">
+      <section
+        id="detail-pane"
+        className={`pane detail-pane${detailWidth < 700 ? " is-narrow" : ""}`}
+      >
         <div className="pane-head">Задача</div>
         <DetailPane
           taskId={selected}

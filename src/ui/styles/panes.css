@@ -1610,6 +1610,21 @@
   display: inline;
 }
 .ev .what .desc-p-inline + .desc-p-inline {
-  margin-left: 0.35em;
+  display: block;
+  margin-left: 0;
+  margin-top: 4px;
+}
+.detail-pane.is-narrow .d-cols {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 18px;
+}
+.detail-pane.is-narrow .rail {
+  border-left: 0;
+  padding-left: 0;
+  border-top: 1px solid var(--line2);
+  padding-top: 14px;
+}
+.mtable {
+  grid-template-columns: 140px repeat(3, minmax(130px, 1fr));
 }
 
