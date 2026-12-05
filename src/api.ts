@@ -117,6 +117,10 @@ demoRows.forEach((r, i) => {
   r.branch = r.has_branch ? `feature/${r.key.toLowerCase()}` : null;
   r.boards = r.project_id === "ABC" ? ["ABC-s42"] : ["PLAVNO-qr"];
 });
+const demoDue = ["2026-12-06", "2026-12-12", "2026-12-02", null];
+demoRows.forEach((r, i) => {
+  r.due = demoDue[i] ?? null;
+});
 
 export type AuthMode = "cloud" | "dc";
 
@@ -216,6 +220,7 @@ export interface TaskRow {
   branch?: string | null;
   activity?: number[];
   boards?: string[];
+  due?: string | null;
 }
 
 export interface SyncReport {
@@ -272,15 +277,16 @@ export const sendComment = (taskId: string, text: string) =>
 export interface DigestItem {
   task_id: string;
   key: string;
-  kind: "mr_opened" | "stale" | "status_changed";
+  kind: "due_overdue" | "due_soon" | "mr_opened" | "status_changed";
   text: string;
 }
 
 export const getDigest = (mineOnly: boolean) =>
   DEMO
     ? Promise.resolve<DigestItem[]>([
+        { task_id: "abc:ABC-401", key: "ABC-401", kind: "due_overdue", text: "просрочен на 3 дн." },
+        { task_id: "abc:ABC-412", key: "ABC-412", kind: "due_soon", text: "срок завтра" },
         { task_id: "abc:ABC-390", key: "ABC-390", kind: "mr_opened", text: "!220 → develop ждёт ревью" },
-        { task_id: "abc:ABC-401", key: "ABC-401", kind: "stale", text: "статус не менялся 8 дн." },
       ])
     : invoke<DigestItem[]>("digest_get", { mineOnly });
 

@@ -4,17 +4,19 @@ use serde::Serialize;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DigestKind {
+    DueOverdue,
+    DueSoon,
     MrOpened,
-    Stale,
     StatusChanged,
 }
 
 impl DigestKind {
     fn rank(self) -> u8 {
         match self {
-            DigestKind::MrOpened => 0,
-            DigestKind::Stale => 1,
-            DigestKind::StatusChanged => 2,
+            DigestKind::DueOverdue => 0,
+            DigestKind::DueSoon => 1,
+            DigestKind::MrOpened => 2,
+            DigestKind::StatusChanged => 3,
         }
     }
 }
@@ -28,10 +30,11 @@ pub struct DigestItem {
 }
 
 const MAX_ITEMS: usize = 5;
-const STALE_AFTER_DAYS: i64 = 5;
+/// За сколько дней до срока задача попадает в дайджест.
+const DUE_SOON_DAYS: i64 = 3;
 
-/// Дайджест — «что изменилось с прошлого взгляда». Считается по снимку,
-/// без обращения к Jira: свежесть берётся из task.updated_at и ссылок на MR.
+/// Дайджест — «что требует внимания». Считается по снимку, без обращения
+/// к Jira: сроки берутся из `duedate`, MR — из ссылок, свежесть — из updated_at.
 pub fn build_digest(
     store: &Store,
     filter: TaskFilter,
@@ -40,6 +43,7 @@ pub fn build_digest(
     let now_ts = parse_iso(now).unwrap_or(0);
     let mut items: Vec<DigestItem> = Vec::new();
 
+    let today = now_ts.div_euclid(86_400);
     for row in store.list_tasks(filter)? {
         let task_id = row.id.clone();
         let updated = parse_iso(&row.updated).unwrap_or(0);
@@ -48,6 +52,29 @@ pub fn build_digest(
         } else {
             0
         };
+        let done = row.status_category == "done";
+
+        // Дата решения: просроченные и те, у кого срок на носу.
+        if !done {
+            if let Some(due) = row.due.as_deref().and_then(parse_iso) {
+                let left = due.div_euclid(86_400) - today;
+                let note = match left {
+                    l if l < 0 => Some((DigestKind::DueOverdue, format!("просрочен на {} дн.", -l))),
+                    0 => Some((DigestKind::DueSoon, "срок сегодня".to_string())),
+                    1 => Some((DigestKind::DueSoon, "срок завтра".to_string())),
+                    l if l <= DUE_SOON_DAYS => Some((DigestKind::DueSoon, format!("срок через {l} дн."))),
+                    _ => None,
+                };
+                if let Some((kind, text)) = note {
+                    items.push(DigestItem {
+                        task_id: task_id.clone(),
+                        key: row.key.clone(),
+                        kind,
+                        text,
+                    });
+                }
+            }
+        }
 
         if let Some(mr) = row.mr_num.clone() {
             items.push(DigestItem {
@@ -58,14 +85,7 @@ pub fn build_digest(
             });
         }
 
-        if days >= STALE_AFTER_DAYS {
-            items.push(DigestItem {
-                task_id: task_id.clone(),
-                key: row.key.clone(),
-                kind: DigestKind::Stale,
-                text: format!("статус не менялся {days} дн."),
-            });
-        } else if days < 1 && updated > 0 {
+        if !done && days < 1 && updated > 0 {
             items.push(DigestItem {
                 task_id: task_id.clone(),
                 key: row.key.clone(),

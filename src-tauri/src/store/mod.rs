@@ -49,6 +49,8 @@ pub struct TaskRow {
     pub activity: Vec<u8>,
     /// Доски Jira, на которых лежит задача.
     pub boards: Vec<String>,
+    /// Дата решения (Jira `duedate`), `YYYY-MM-DD`.
+    pub due: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
@@ -89,6 +91,15 @@ impl Store {
     fn from_conn(conn: Connection) -> Result<Store> {
         conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;")?;
         conn.execute_batch(MIGRATION)?;
+        // ALTER-миграции: выполняем только если колонки ещё нет.
+        let has_due: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('task') WHERE name = 'due_at'",
+            [],
+            |r| r.get(0),
+        )?;
+        if has_due == 0 {
+            conn.execute_batch("ALTER TABLE task ADD COLUMN due_at TEXT")?;
+        }
         Ok(Store { conn })
     }
 
@@ -114,15 +125,15 @@ impl Store {
         self.conn.execute(
             "INSERT INTO task (id, project_id, jira_key, summary, status, status_category,
                                description, assignee, reporter, updated_at, epic_key, epic_summary,
-                               is_mine, fields_json)
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)
+                               is_mine, fields_json, due_at)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15)
              ON CONFLICT(id) DO UPDATE SET
                summary=excluded.summary, status=excluded.status,
                status_category=excluded.status_category, description=excluded.description,
                assignee=excluded.assignee, reporter=excluded.reporter,
                updated_at=excluded.updated_at, epic_key=excluded.epic_key,
                epic_summary=excluded.epic_summary, is_mine=excluded.is_mine,
-               fields_json=excluded.fields_json",
+               fields_json=excluded.fields_json, due_at=excluded.due_at",
             params![
                 id,
                 project_id,
@@ -138,6 +149,7 @@ impl Store {
                 issue.epic_summary,
                 if is_mine { 1 } else { 0 },
                 fields_json,
+                due_of(issue),
             ],
         )?;
         self.replace_comments(&id, &issue.comments)?;
@@ -164,7 +176,8 @@ impl Store {
                     (SELECT COUNT(*) FROM link l WHERE l.task_id = t.id AND l.kind = 'branch'),
                     (SELECT l.reference FROM link l WHERE l.task_id = t.id AND l.kind = 'mr' LIMIT 1),
                     (SELECT l.reference FROM link l WHERE l.task_id = t.id AND l.kind = 'branch' LIMIT 1),
-                    (SELECT group_concat(tb.board_id) FROM task_board tb WHERE tb.task_id = t.id)
+                    (SELECT group_concat(tb.board_id) FROM task_board tb WHERE tb.task_id = t.id),
+                    t.due_at
              FROM task t WHERE 1=1",
         );
         let mut args: Vec<rusqlite::types::Value> = Vec::new();
@@ -217,6 +230,7 @@ impl Store {
                     branch: r.get(10)?,
                     activity: Vec::new(),
                     boards: split_boards(r.get::<_, Option<String>>(11)?),
+                    due: r.get(12)?,
                 })
             })?
             .collect::<std::result::Result<Vec<_>, _>>()?;
@@ -256,7 +270,7 @@ impl Store {
         let row = self
             .conn
             .query_row(
-                "SELECT id, jira_key, project_id, summary, status, status_category, updated_at, is_mine
+                "SELECT id, jira_key, project_id, summary, status, status_category, updated_at, is_mine, due_at
                  FROM task WHERE id = ?1",
                 params![task_id],
                 |r| {
@@ -275,6 +289,7 @@ impl Store {
                         branch: None,
                         activity: Vec::new(),
                         boards: Vec::new(),
+                        due: r.get(8)?,
                     })
                 },
             )
@@ -366,7 +381,8 @@ impl Store {
                     (SELECT COUNT(*) FROM link l WHERE l.task_id = t.id AND l.kind = 'branch'),
                     (SELECT l.reference FROM link l WHERE l.task_id = t.id AND l.kind = 'mr' LIMIT 1),
                     (SELECT l.reference FROM link l WHERE l.task_id = t.id AND l.kind = 'branch' LIMIT 1),
-                    (SELECT group_concat(tb.board_id) FROM task_board tb WHERE tb.task_id = t.id)
+                    (SELECT group_concat(tb.board_id) FROM task_board tb WHERE tb.task_id = t.id),
+                    t.due_at
              FROM task t
              WHERE t.is_mine = 0
                AND EXISTS (SELECT 1 FROM link l WHERE l.task_id = t.id AND l.kind = 'mr')
@@ -397,6 +413,7 @@ impl Store {
                     branch: r.get(10)?,
                     activity: Vec::new(),
                     boards: split_boards(r.get::<_, Option<String>>(11)?),
+                    due: r.get(12)?,
                 })
             })?
             .collect::<std::result::Result<Vec<_>, _>>()?;
@@ -494,4 +511,22 @@ fn split_boards(raw: Option<String>) -> Vec<String> {
             .collect()
     })
     .unwrap_or_default()
+}
+
+/// Дата решения: штатный `duedate`, иначе кастомное поле с подходящим названием
+/// («Дата решения», «Срок», «Дедлайн»). Jira отдаёт такие поля как `YYYY-MM-DD`.
+fn due_of(issue: &JiraIssue) -> Option<String> {
+    if let Some(d) = issue.fields.get("duedate") {
+        if !d.trim().is_empty() {
+            return Some(d.clone());
+        }
+    }
+    const HINTS: [&str; 4] = ["дата решения", "срок", "дедлайн", "due"];
+    let (id, _) = issue.field_names.iter().find(|(_, name)| {
+        let n = name.to_lowercase();
+        HINTS.iter().any(|h| n.contains(h))
+    })?;
+    let value = issue.fields.get(id)?;
+    let looks_like_date = value.len() >= 10 && value.as_bytes().get(4) == Some(&b'-');
+    looks_like_date.then(|| value.clone())
 }

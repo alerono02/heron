@@ -44,6 +44,16 @@ const label = (k: string) => LABELS[k] ?? k.replace(/^customfield_\d+$/, "Пол
 const labelOf = (id: string, name?: string) =>
   name && name !== id ? name : label(id);
 
+/** Просроченный срок — коррал, близкий — янтарный. */
+function dueClass(due: string) {
+  const day = Date.parse(`${due.slice(0, 10)}T00:00:00`);
+  if (Number.isNaN(day)) return "";
+  const left = Math.round((day - new Date().setHours(0, 0, 0, 0)) / 86_400_000);
+  if (left < 0) return "due-late";
+  if (left <= 3) return "due-soon";
+  return "";
+}
+
 export default function DetailPane({
   taskId,
   baseUrl = "",
@@ -150,6 +160,12 @@ export default function DetailPane({
             <>
               <span className="mdot">·</span>
               <span>обновлено {formatDate(row.updated)}</span>
+            </>
+          )}
+          {row.due && (
+            <>
+              <span className="mdot">·</span>
+              <span className={dueClass(row.due)}>срок {formatDate(row.due)}</span>
             </>
           )}
           <span className="mdot">·</span>

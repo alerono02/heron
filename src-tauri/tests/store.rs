@@ -100,3 +100,15 @@ fn tasks_remember_their_boards() {
     assert_eq!(got, vec!["plavno-oil".to_string(), "plavno-ph".to_string()]);
     assert!(two.boards.is_empty());
 }
+
+#[test]
+fn due_date_falls_back_to_named_custom_field() {
+    let s = Store::open_in_memory().unwrap();
+    let mut task = issue("OIL-10", "To Do", "todo");
+    task.fields.insert("customfield_10200".into(), "2026-12-09".into());
+    task.field_names
+        .insert("customfield_10200".into(), "Дата решения".into());
+    s.upsert_task("oil", &task, true).unwrap();
+    let rows = s.list_tasks(TaskFilter::default()).unwrap();
+    assert_eq!(rows[0].due.as_deref(), Some("2026-12-09"));
+}

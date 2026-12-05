@@ -558,8 +558,17 @@
 .digest-dot.d-mr_opened {
   background: #9fb4d8;
 }
-.digest-dot.d-stale {
+.digest-dot.d-due_overdue {
   background: var(--warn);
+}
+.digest-dot.d-due_soon {
+  background: #d7b06a;
+}
+.due-late {
+  color: var(--warn);
+}
+.due-soon {
+  color: #d7b06a;
 }
 .digest-dot.d-status_changed {
   background: var(--good);
