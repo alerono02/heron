@@ -94,7 +94,7 @@ pub async fn sync_now() -> Result<Vec<SyncReport>, String> {
     let mut settings = Settings::load().map_err(err)?;
     let mut boards_changed = false;
     let mut jobs = Vec::new();
-    let mut board_map: Vec<(String, Vec<(String, String)>)> = Vec::new();
+    let mut board_map: Vec<(String, Vec<(String, String)>, bool)> = Vec::new();
     for project in &mut settings.projects {
         let token = match secrets::load_token(&project.id) {
             Ok(t) => t,
@@ -170,22 +170,30 @@ pub async fn sync_now() -> Result<Vec<SyncReport>, String> {
         }
 
         let mut per_board: Vec<(String, String)> = Vec::new();
+        // если хоть одна доска не ответила, чистить membership нельзя
+        let mut boards_ok = true;
         for board in crate::settings::effective_boards(project) {
             if let Some(jira_id) = board.jira_board_id {
-                if let Ok(keys) = client.board_keys(jira_id).await {
-                    for key in keys {
-                        per_board.push((board.id.clone(), key));
+                match client.board_keys(jira_id).await {
+                    Ok(keys) => {
+                        for key in keys {
+                            per_board.push((board.id.clone(), key));
+                        }
+                        continue;
                     }
-                    continue;
+                    Err(_) => boards_ok = false,
                 }
             }
-            if let Ok(issues) = client.search(&board.jql, &["summary"]).await {
-                for issue in issues {
-                    per_board.push((board.id.clone(), issue.key));
+            match client.search(&board.jql, &["summary"]).await {
+                Ok(issues) => {
+                    for issue in issues {
+                        per_board.push((board.id.clone(), issue.key));
+                    }
                 }
+                Err(_) => boards_ok = false,
             }
         }
-        board_map.push((project.id.clone(), per_board));
+        board_map.push((project.id.clone(), per_board, boards_ok));
         jobs.push(Job {
             project_id: project.id.clone(),
             me,
@@ -203,7 +211,7 @@ pub async fn sync_now() -> Result<Vec<SyncReport>, String> {
     // доски: одна задача может быть в нескольких, поэтому сначала собираем
     {
         let store = open_store()?;
-        for (project_id, pairs) in &board_map {
+        for (project_id, pairs, boards_ok) in &board_map {
             let mut by_task: std::collections::BTreeMap<String, Vec<String>> = Default::default();
             for (board_id, key) in pairs {
                 by_task
@@ -211,10 +219,21 @@ pub async fn sync_now() -> Result<Vec<SyncReport>, String> {
                     .or_default()
                     .push(board_id.clone());
             }
-            for (task_id, boards) in by_task {
-                let _ = store.set_task_boards(&task_id, &boards);
+            let keep: Vec<String> = by_task.keys().cloned().collect();
+            for (task_id, boards) in &by_task {
+                let _ = store.set_task_boards(task_id, boards);
+            }
+            if *boards_ok {
+                let _ = store.clear_boards_for_missing(project_id, &keep);
             }
         }
+        let configured: Vec<String> = settings
+            .projects
+            .iter()
+            .flat_map(|p| crate::settings::effective_boards(p))
+            .map(|b| b.id)
+            .collect();
+        let _ = store.prune_board_links(&configured);
     }
 
     // связи с кодом: сначала сеть и git без базы, потом запись

@@ -143,3 +143,31 @@ fn tasks_split_by_jira_project_even_on_one_connection() {
     assert_eq!(oil[0].key, "OIL-10");
     assert_eq!(oil[0].jira_project, "OIL");
 }
+
+#[test]
+fn boards_of_missing_tasks_are_cleared() {
+    let s = Store::open_in_memory().unwrap();
+    s.upsert_task("plavno", &issue("PLAVNO-1", "To Do", "todo"), true).unwrap();
+    s.upsert_task("plavno", &issue("PLAVNO-2", "To Do", "todo"), true).unwrap();
+    s.set_task_boards("plavno:PLAVNO-1", &["plavno-dev".into()]).unwrap();
+    s.set_task_boards("plavno:PLAVNO-2", &["plavno-dev".into()]).unwrap();
+
+    s.clear_boards_for_missing("plavno", &["plavno:PLAVNO-1".into()])
+        .unwrap();
+    let rows = s.list_tasks(TaskFilter::default()).unwrap();
+    let one = rows.iter().find(|r| r.key == "PLAVNO-1").unwrap();
+    let two = rows.iter().find(|r| r.key == "PLAVNO-2").unwrap();
+    assert_eq!(one.boards, vec!["plavno-dev".to_string()]);
+    assert!(two.boards.is_empty());
+}
+
+#[test]
+fn links_to_removed_boards_are_pruned() {
+    let s = Store::open_in_memory().unwrap();
+    s.upsert_task("plavno", &issue("PLAVNO-1", "To Do", "todo"), true).unwrap();
+    s.set_task_boards("plavno:PLAVNO-1", &["plavno-dev".into(), "old-board".into()])
+        .unwrap();
+    s.prune_board_links(&["plavno-dev".into()]).unwrap();
+    let rows = s.list_tasks(TaskFilter::default()).unwrap();
+    assert_eq!(rows[0].boards, vec!["plavno-dev".to_string()]);
+}

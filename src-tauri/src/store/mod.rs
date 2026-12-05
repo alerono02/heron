@@ -394,6 +394,39 @@ impl Store {
         Ok(())
     }
 
+    /// Чистит привязки задач подключения, которых не было ни на одной доске
+    /// в этом проходе. Вызывать только если все доски опрошены успешно.
+    pub fn clear_boards_for_missing(&self, project_id: &str, keep: &[String]) -> Result<()> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id FROM task WHERE project_id = ?1")?;
+        let ids: Vec<String> = stmt
+            .query_map(params![project_id], |r| r.get::<_, String>(0))?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        for id in ids {
+            if !keep.iter().any(|k| k == &id) {
+                self.conn
+                    .execute("DELETE FROM task_board WHERE task_id = ?1", params![id])?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Убирает связи с досками, которых больше нет в настройках.
+    pub fn prune_board_links(&self, keep: &[String]) -> Result<()> {
+        let mut stmt = self.conn.prepare("SELECT DISTINCT board_id FROM task_board")?;
+        let ids: Vec<String> = stmt
+            .query_map([], |r| r.get::<_, String>(0))?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        for id in ids {
+            if !keep.iter().any(|k| k == &id) {
+                self.conn
+                    .execute("DELETE FROM task_board WHERE board_id = ?1", params![id])?;
+            }
+        }
+        Ok(())
+    }
+
     /// Сколько задач в каждой доске. Считается по снимку, чтобы сайдбар
     /// не ходил в Jira на каждую отрисовку.
     /// Чужие MR в интеграционную ветку — то, что ждёт моего ревью.
