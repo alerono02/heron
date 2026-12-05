@@ -122,6 +122,7 @@ pub async fn sync_now() -> Result<Vec<SyncReport>, String> {
                             jql: b.jql,
                             color: Some(BOARD_COLORS[k % BOARD_COLORS.len()].to_string()),
                             jira_board_id: Some(b.id),
+                            jira_project: b.project_key.or_else(|| Some(project.id.clone())),
                         })
                         .collect();
                     boards_changed = true;
@@ -133,6 +134,41 @@ pub async fn sync_now() -> Result<Vec<SyncReport>, String> {
             .search(&project.jql, ISSUE_FIELDS)
             .await
             .map_err(|e| e.to_string());
+
+        // Один JQL может вернуть задачи нескольких проектов Jira (PLAVNO, OIL, PH).
+        // Доски у каждого свои — забираем недостающие по ключу проекта.
+        let mut project_keys: Vec<String> = Vec::new();
+        if let Ok(issues) = &result {
+            for issue in issues {
+                if !project_keys.contains(&issue.project_key) {
+                    project_keys.push(issue.project_key.clone());
+                }
+            }
+        }
+        for key in project_keys {
+            let known = project
+                .boards
+                .iter()
+                .any(|b| b.jira_project.as_deref() == Some(key.as_str()));
+            if known {
+                continue;
+            }
+            if let Ok(found) = client.boards(&key).await {
+                for b in found {
+                    let n = project.boards.len();
+                    project.boards.push(crate::settings::BoardConfig {
+                        id: format!("{key}-{}", slug(&b.name)),
+                        name: b.name,
+                        jql: b.jql,
+                        color: Some(BOARD_COLORS[n % BOARD_COLORS.len()].to_string()),
+                        jira_board_id: Some(b.id),
+                        jira_project: b.project_key.or_else(|| Some(key.clone())),
+                    });
+                    boards_changed = true;
+                }
+            }
+        }
+
         let mut per_board: Vec<(String, String)> = Vec::new();
         for board in crate::settings::effective_boards(project) {
             if let Some(jira_id) = board.jira_board_id {
@@ -292,6 +328,7 @@ pub struct BoardInfo {
     pub name: String,
     pub count: usize,
     pub color: Option<String>,
+    pub jira_project: Option<String>,
 }
 
 #[tauri::command]
@@ -310,6 +347,7 @@ pub fn boards_get(project_id: String, mine_only: bool) -> Result<Vec<BoardInfo>,
             id: b.id,
             name: b.name,
             color: b.color,
+            jira_project: b.jira_project,
         })
         .collect())
 }

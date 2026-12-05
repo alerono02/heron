@@ -36,6 +36,8 @@ pub struct Transition {
 #[derive(Debug, Clone, PartialEq)]
 pub struct JiraIssue {
     pub key: String,
+    /// Ключ проекта Jira, к которому относится задача (PLAVNO, OIL, PH).
+    pub project_key: String,
     pub summary: String,
     pub status: String,
     pub status_category: String,
@@ -201,7 +203,17 @@ impl JiraClient {
                     .unwrap_or_default()
                     .to_string();
                 let jql = self.board_jql(id).await.unwrap_or_default();
-                out.push(BoardRef { id, name, jql });
+                let project_key = b
+                    .get("location")
+                    .and_then(|l| l.get("projectKey"))
+                    .and_then(|k| k.as_str())
+                    .map(str::to_string);
+                out.push(BoardRef {
+                    id,
+                    name,
+                    jql,
+                    project_key,
+                });
             }
             start_at += values.len();
             let last = v.get("isLast").and_then(|x| x.as_bool()).unwrap_or(true);
@@ -346,6 +358,8 @@ pub struct BoardRef {
     pub id: i64,
     pub name: String,
     pub jql: String,
+    /// Проект Jira, к которому привязана доска.
+    pub project_key: Option<String>,
 }
 
 pub fn parse_issue(json: &str, api_version: u8) -> Result<JiraIssue> {
@@ -377,6 +391,13 @@ pub fn parse_issue_value(
         .ok_or_else(|| JiraError::Parse("у задачи нет key".into()))?
         .to_string();
     let f = v.get("fields").cloned().unwrap_or(Value::Null);
+
+    let project_key = f
+        .get("project")
+        .and_then(|p| p.get("key"))
+        .and_then(|k| k.as_str())
+        .map(str::to_string)
+        .unwrap_or_else(|| key.split('-').next().unwrap_or_default().to_string());
 
     let status = f
         .get("status")
@@ -455,7 +476,7 @@ pub fn parse_issue_value(
             if matches!(
                 k.as_str(),
                 "summary" | "status" | "description" | "comment" | "parent" | "updated"
-                    | "assignee" | "reporter"
+                    | "assignee" | "reporter" | "project"
                     // служебный шум, который Jira отдаёт в *all
                     | "statuscategorychangedate" | "lastViewed" | "progress"
                     | "aggregateprogress" | "workratio" | "votes" | "watches"
@@ -479,6 +500,7 @@ pub fn parse_issue_value(
 
     Ok(JiraIssue {
         key,
+        project_key,
         summary: f
             .get("summary")
             .and_then(|s| s.as_str())

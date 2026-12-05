@@ -106,6 +106,10 @@ const demoDetail = (id: string): TaskDetail => ({
   ],
 });
 
+demoRows.forEach((r) => {
+  r.jira_project = r.project_id;
+});
+
 const demoActivity = [
   [1, 1, 1, 0, 1, 0, 0],
   [0, 1, 1, 1, 1, 0, 0],
@@ -117,10 +121,45 @@ demoRows.forEach((r, i) => {
   r.branch = r.has_branch ? `feature/${r.key.toLowerCase()}` : null;
   r.boards = r.project_id === "ABC" ? ["ABC-s42"] : ["PLAVNO-qr"];
 });
-const demoDue = ["2026-12-06", "2026-12-12", "2026-12-02", null];
+// ещё два проекта Jira на том же подключении — как в реальном Jira
+demoRows.push(
+  {
+    id: "plavno:OIL-10",
+    key: "OIL-10",
+    project_id: "PLAVNO",
+    jira_project: "OIL",
+    title: "Сезонное меню: согласование",
+    status: "In Progress",
+    status_category: "progress",
+    updated: new Date(Date.now() - 2 * 86400000).toISOString(),
+    has_branch: false,
+    mr_num: null,
+    mr_target: null,
+    is_mine: true,
+  },
+  {
+    id: "plavno:PH-3",
+    key: "PH-3",
+    project_id: "PLAVNO",
+    jira_project: "PH",
+    title: "Вкладка «Персонал»: доступы",
+    status: "To Do",
+    status_category: "todo",
+    updated: new Date(Date.now() - 5 * 86400000).toISOString(),
+    has_branch: false,
+    mr_num: null,
+    mr_target: null,
+    is_mine: true,
+  },
+);
+const demoDue = ["2026-12-06", "2026-12-12", "2026-12-02", null, "2026-12-04", "2026-12-15"];
 demoRows.forEach((r, i) => {
   r.due = demoDue[i] ?? null;
 });
+demoRows[4].boards = ["OIL-oil"];
+demoRows[5].boards = ["PH-ph"];
+demoRows[4].activity = [1, 0, 1, 1, 0, 1, 0];
+demoRows[5].activity = [0, 0, 0, 1, 0, 0, 0];
 
 export type AuthMode = "cloud" | "dc";
 
@@ -143,6 +182,7 @@ export interface ProjectConfig {
     jql: string;
     color?: string | null;
     jira_board_id?: number | null;
+    jira_project?: string | null;
   }[];
   mr_base_url?: string | null;
   color?: string | null;
@@ -163,9 +203,27 @@ const demoSettings: Settings = {
       jql: "assignee = currentUser() AND project = PLAVNO",
       repos: [{ path: "/Users/me/Code/plavno-web", integration_branch: "develop" }],
       boards: [
-        { id: "PLAVNO-qr", name: "PLAVNO · QR Меню", jql: "project = PLAVNO AND board = 42", color: "#6fc2bd" },
-        { id: "PLAVNO-ph", name: "PLAVNO · PH", jql: "project = PLAVNO AND board = 43", color: "#c39bf0" },
-        { id: "PLAVNO-oil", name: "PLAVNO · OIL", jql: "project = PLAVNO AND board = 44", color: "#8fa3b8" },
+        {
+          id: "PLAVNO-qr",
+          name: "QR Меню",
+          jql: "project = PLAVNO AND board = 42",
+          color: "#6fc2bd",
+          jira_project: "PLAVNO",
+        },
+        {
+          id: "OIL-oil",
+          name: "Разработка",
+          jql: "project = OIL AND board = 51",
+          color: "#6fd39a",
+          jira_project: "OIL",
+        },
+        {
+          id: "PH-ph",
+          name: "Персонал",
+          jql: "project = PH AND board = 52",
+          color: "#e08cb0",
+          jira_project: "PH",
+        },
       ],
       mr_base_url: "https://git.plvn.cc",
       color: "#6fc2bd",
@@ -178,7 +236,15 @@ const demoSettings: Settings = {
       email: "me@acme.dev",
       jql: "assignee = currentUser() AND project = ABC",
       repos: [{ path: "/Users/me/Code/abc-payments", integration_branch: "develop" }],
-      boards: [{ id: "ABC-s42", name: "ABC · s42", jql: "project = ABC AND sprint = 42", color: "#7c9cff" }],
+      boards: [
+        {
+          id: "ABC-s42",
+          name: "s42",
+          jql: "project = ABC AND sprint = 42",
+          color: "#7c9cff",
+          jira_project: "ABC",
+        },
+      ],
       mr_base_url: null,
       color: "#7c9cff",
     },
@@ -209,6 +275,7 @@ export interface TaskRow {
   id: string;
   key: string;
   project_id: string;
+  jira_project?: string;
   title: string;
   status: string;
   status_category: string;
@@ -310,6 +377,7 @@ export interface BoardInfo {
   name: string;
   count: number;
   color?: string | null;
+  jira_project?: string | null;
 }
 
 export const boardsGet = (projectId: string, mineOnly: boolean) =>
@@ -320,6 +388,7 @@ export const boardsGet = (projectId: string, mineOnly: boolean) =>
           name: b.name,
           count: demoRows.filter((r) => r.boards?.includes(b.id)).length,
           color: b.color ?? null,
+          jira_project: (b as { jira_project?: string }).jira_project ?? null,
         })),
       )
     : invoke<BoardInfo[]>("boards_get", { projectId, mineOnly });

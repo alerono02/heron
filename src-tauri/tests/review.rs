@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 fn issue(key: &str, mine: bool) -> JiraIssue {
     JiraIssue {
         key: key.into(),
+        project_key: key.split('-').next().unwrap_or_default().to_string(),
         summary: key.into(),
         status: "In Progress".into(),
         status_category: "progress".into(),

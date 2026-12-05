@@ -95,7 +95,10 @@ export default function App() {
 
   const projects = useMemo(() => {
     const map = new Map<string, number>();
-    rows.forEach((r) => map.set(r.project_id, (map.get(r.project_id) ?? 0) + 1));
+    rows.forEach((r) => {
+      const key = r.jira_project || r.project_id;
+      map.set(key, (map.get(key) ?? 0) + 1);
+    });
     return [...map.entries()];
   }, [rows]);
 
@@ -186,7 +189,7 @@ export default function App() {
                   <span className="count">{count}</span>
                 </button>
                 {boards
-                  .filter((b) => b.id.startsWith(`${id}-`))
+                  .filter((b) => (b.jira_project ?? b.id.split("-")[0]) === id)
                   .map((b) => (
                     <button
                       key={b.id}

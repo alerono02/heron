@@ -10,6 +10,7 @@ fn issue(key: &str, updated: &str, due: Option<&str>) -> JiraIssue {
     }
     JiraIssue {
         key: key.into(),
+        project_key: key.split('-').next().unwrap_or_default().to_string(),
         summary: format!("Задача {key}"),
         status: "In Progress".into(),
         status_category: "progress".into(),

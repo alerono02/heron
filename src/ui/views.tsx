@@ -62,7 +62,10 @@ function Card({
 }) {
   return (
     <button className={`kcard ${row.id === selected ? "on" : ""}`} onClick={() => onSelect(row.id)}>
-      <span className="kcard-key" style={{ color: projectColor(row.project_id, projects) }}>
+      <span
+        className="kcard-key"
+        style={{ color: projectColor(row.jira_project || row.project_id, projects) }}
+      >
         {row.key}
       </span>
       <span className="kcard-title">{row.title}</span>
@@ -149,7 +152,7 @@ export function MatrixView({
     lines.push({
       id: "__none",
       name: "Без доски",
-      project: orphans[0].project_id,
+      project: orphans[0].jira_project || orphans[0].project_id,
       cells: groupByStatus(orphans),
     });
   }
@@ -157,7 +160,7 @@ export function MatrixView({
   if (!lines.length) {
     for (const [project, items] of Object.entries(
       rows.reduce<Record<string, TaskRow[]>>((acc, r) => {
-        (acc[r.project_id] ??= []).push(r);
+        (acc[r.jira_project || r.project_id] ??= []).push(r);
         return acc;
       }, {}),
     )) {

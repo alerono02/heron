@@ -31,6 +31,9 @@ pub struct BoardConfig {
     /// а не из JQL.
     #[serde(default)]
     pub jira_board_id: Option<i64>,
+    /// Проект Jira, которому принадлежит доска.
+    #[serde(default)]
+    pub jira_project: Option<String>,
 }
 
 /// Доски проекта. Проект без настроенных досок живёт в одной синтетической —
@@ -43,6 +46,7 @@ pub fn effective_boards(project: &ProjectConfig) -> Vec<BoardConfig> {
             jql: project.jql.clone(),
             color: None,
             jira_board_id: None,
+            jira_project: Some(project.id.clone()),
         }];
     }
     project.boards.clone()

@@ -19,9 +19,10 @@ export function projectColor(id: string, projects: { id: string; color?: string 
 function group(rows: TaskRow[]) {
   const map = new Map<string, TaskRow[]>();
   for (const r of rows) {
-    const list = map.get(r.project_id) ?? [];
+    const key = r.jira_project || r.project_id;
+    const list = map.get(key) ?? [];
     list.push(r);
-    map.set(r.project_id, list);
+    map.set(key, list);
   }
   return [...map.entries()];
 }
@@ -70,7 +71,10 @@ export default function ListPane({
               onClick={() => onSelect(row.id)}
             >
               <span className="row-top">
-                <span className="k" style={{ color: projectColor(row.project_id, projects) }}>
+                <span
+                  className="k"
+                  style={{ color: projectColor(row.jira_project || row.project_id, projects) }}
+                >
                   {row.key}
                 </span>
                 <span className="ti">{row.title}</span>

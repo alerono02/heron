@@ -21,6 +21,7 @@ fn project(boards: usize) -> ProjectConfig {
                 jql: format!("project = ABC AND sprint = {i}"),
                 color: None,
                 jira_board_id: Some(i as i64),
+                jira_project: Some("ABC".into()),
             })
             .collect(),
     }
@@ -29,6 +30,7 @@ fn project(boards: usize) -> ProjectConfig {
 fn issue(key: &str) -> JiraIssue {
     JiraIssue {
         key: key.into(),
+        project_key: key.split('-').next().unwrap_or_default().to_string(),
         summary: key.into(),
         status: "To Do".into(),
         status_category: "todo".into(),

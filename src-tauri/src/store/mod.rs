@@ -33,7 +33,10 @@ pub struct TaskFilter {
 pub struct TaskRow {
     pub id: String,
     pub key: String,
+    /// Подключение (настройки проекта).
     pub project_id: String,
+    /// Проект Jira, к которому относится задача.
+    pub jira_project: String,
     pub title: String,
     pub status: String,
     pub status_category: String,
@@ -100,6 +103,14 @@ impl Store {
         if has_due == 0 {
             conn.execute_batch("ALTER TABLE task ADD COLUMN due_at TEXT")?;
         }
+        let has_project: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('task') WHERE name = 'jira_project'",
+            [],
+            |r| r.get(0),
+        )?;
+        if has_project == 0 {
+            conn.execute_batch("ALTER TABLE task ADD COLUMN jira_project TEXT NOT NULL DEFAULT ''")?;
+        }
         Ok(Store { conn })
     }
 
@@ -125,15 +136,16 @@ impl Store {
         self.conn.execute(
             "INSERT INTO task (id, project_id, jira_key, summary, status, status_category,
                                description, assignee, reporter, updated_at, epic_key, epic_summary,
-                               is_mine, fields_json, due_at)
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15)
+                               is_mine, fields_json, due_at, jira_project)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16)
              ON CONFLICT(id) DO UPDATE SET
                summary=excluded.summary, status=excluded.status,
                status_category=excluded.status_category, description=excluded.description,
                assignee=excluded.assignee, reporter=excluded.reporter,
                updated_at=excluded.updated_at, epic_key=excluded.epic_key,
                epic_summary=excluded.epic_summary, is_mine=excluded.is_mine,
-               fields_json=excluded.fields_json, due_at=excluded.due_at",
+               fields_json=excluded.fields_json, due_at=excluded.due_at,
+               jira_project=excluded.jira_project",
             params![
                 id,
                 project_id,
@@ -150,6 +162,7 @@ impl Store {
                 if is_mine { 1 } else { 0 },
                 fields_json,
                 due_of(issue),
+                issue.project_key,
             ],
         )?;
         self.replace_comments(&id, &issue.comments)?;
@@ -177,7 +190,7 @@ impl Store {
                     (SELECT l.reference FROM link l WHERE l.task_id = t.id AND l.kind = 'mr' LIMIT 1),
                     (SELECT l.reference FROM link l WHERE l.task_id = t.id AND l.kind = 'branch' LIMIT 1),
                     (SELECT group_concat(tb.board_id) FROM task_board tb WHERE tb.task_id = t.id),
-                    t.due_at
+                    t.due_at, t.jira_project
              FROM task t WHERE 1=1",
         );
         let mut args: Vec<rusqlite::types::Value> = Vec::new();
@@ -186,7 +199,7 @@ impl Store {
             sql.push_str(" AND t.is_mine = 1");
         }
         if let Some(p) = filter.project {
-            sql.push_str(" AND t.project_id = ?");
+            sql.push_str(" AND t.jira_project = ?");
             args.push(p.into());
         }
         if let Some(b) = filter.board {
@@ -231,6 +244,7 @@ impl Store {
                     activity: Vec::new(),
                     boards: split_boards(r.get::<_, Option<String>>(11)?),
                     due: r.get(12)?,
+                    jira_project: r.get(13)?,
                 })
             })?
             .collect::<std::result::Result<Vec<_>, _>>()?;
@@ -270,7 +284,8 @@ impl Store {
         let row = self
             .conn
             .query_row(
-                "SELECT id, jira_key, project_id, summary, status, status_category, updated_at, is_mine, due_at
+                "SELECT id, jira_key, project_id, summary, status, status_category, updated_at, is_mine,
+                        due_at, jira_project
                  FROM task WHERE id = ?1",
                 params![task_id],
                 |r| {
@@ -290,6 +305,7 @@ impl Store {
                         activity: Vec::new(),
                         boards: Vec::new(),
                         due: r.get(8)?,
+                        jira_project: r.get(9)?,
                     })
                 },
             )
@@ -382,7 +398,7 @@ impl Store {
                     (SELECT l.reference FROM link l WHERE l.task_id = t.id AND l.kind = 'mr' LIMIT 1),
                     (SELECT l.reference FROM link l WHERE l.task_id = t.id AND l.kind = 'branch' LIMIT 1),
                     (SELECT group_concat(tb.board_id) FROM task_board tb WHERE tb.task_id = t.id),
-                    t.due_at
+                    t.due_at, t.jira_project
              FROM task t
              WHERE t.is_mine = 0
                AND EXISTS (SELECT 1 FROM link l WHERE l.task_id = t.id AND l.kind = 'mr')
@@ -414,6 +430,7 @@ impl Store {
                     activity: Vec::new(),
                     boards: split_boards(r.get::<_, Option<String>>(11)?),
                     due: r.get(12)?,
+                    jira_project: r.get(13)?,
                 })
             })?
             .collect::<std::result::Result<Vec<_>, _>>()?;

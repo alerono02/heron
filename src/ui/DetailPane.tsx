@@ -104,11 +104,14 @@ export default function DetailPane({
       <div className="d-scroll">
         <div className="d-head">
         <div className="crumb">
-          <span className="k" style={{ color: projectColor(row.project_id, projects) }}>
+          <span
+            className="k"
+            style={{ color: projectColor(row.jira_project || row.project_id, projects) }}
+          >
             {row.key}
           </span>
           <span className="sep">·</span>
-          <span>{row.project_id}</span>
+          <span>{row.jira_project || row.project_id}</span>
           <span style={{ flex: 1 }} />
           {baseUrl && (
             <button

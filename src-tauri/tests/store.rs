@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 fn issue(key: &str, status: &str, category: &str) -> JiraIssue {
     JiraIssue {
         key: key.into(),
+        project_key: key.split('-').next().unwrap_or_default().to_string(),
         summary: format!("Задача {key}"),
         status: status.into(),
         status_category: category.into(),
@@ -111,4 +112,25 @@ fn due_date_falls_back_to_named_custom_field() {
     s.upsert_task("oil", &task, true).unwrap();
     let rows = s.list_tasks(TaskFilter::default()).unwrap();
     assert_eq!(rows[0].due.as_deref(), Some("2026-12-09"));
+}
+
+#[test]
+fn tasks_split_by_jira_project_even_on_one_connection() {
+    let s = Store::open_in_memory().unwrap();
+    s.upsert_task("plavno", &issue("PLAVNO-1", "To Do", "todo"), true).unwrap();
+    s.upsert_task("plavno", &issue("OIL-10", "To Do", "todo"), true).unwrap();
+    s.upsert_task("plavno", &issue("PH-3", "To Do", "todo"), true).unwrap();
+
+    let all = s.list_tasks(TaskFilter::default()).unwrap();
+    assert_eq!(all.len(), 3);
+
+    let oil = s
+        .list_tasks(TaskFilter {
+            project: Some("OIL".into()),
+            ..TaskFilter::default()
+        })
+        .unwrap();
+    assert_eq!(oil.len(), 1);
+    assert_eq!(oil[0].key, "OIL-10");
+    assert_eq!(oil[0].jira_project, "OIL");
 }
