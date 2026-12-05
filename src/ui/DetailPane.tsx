@@ -71,7 +71,8 @@ export default function DetailPane({ taskId }: { taskId: string | null }) {
 
   return (
     <div className="detail">
-      <div className="d-head">
+      <div className="d-scroll">
+        <div className="d-head">
         <div className="crumb">
           <span className="k" style={{ color: projectColor(row.project_id) }}>
             {row.key}
@@ -140,9 +141,9 @@ export default function DetailPane({ taskId }: { taskId: string | null }) {
             Показать полностью
           </button>
         )}
-      </div>
+        </div>
 
-      <div className="d-scroll">
+        <div className="d-cols">
         <div className="d-main">
           <div className="codewrap">
             <div className="h">
@@ -162,7 +163,7 @@ export default function DetailPane({ taskId }: { taskId: string | null }) {
             )}
           </div>
 
-          <div className="tl">
+          <div className="tl-plain">
             <div className="h">Обсуждение</div>
             {comments.length === 0 && <div className="codewrap-empty">Комментариев пока нет.</div>}
             {comments.map((e, i) => (
@@ -209,6 +210,7 @@ export default function DetailPane({ taskId }: { taskId: string | null }) {
             </div>
           )}
         </aside>
+        </div>
       </div>
 
       <div className="ask-bar">

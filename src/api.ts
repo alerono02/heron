@@ -87,6 +87,14 @@ const demoDetail = (id: string): TaskDetail => ({
       author: "Ты",
       at: "2026-12-05T10:00:00.000+0300",
     },
+    {
+      kind: "comment",
+      from_value: null,
+      to_value:
+        "[Alexander Rybakov](https://git.plvn.cc/arybakov) mentioned this issue in a commit of plvn / web_client on branch feature/PLAVNO-403-404: «FIX: PLAVNO-403, PLAVNO-404». Длинный автоматический комментарий от GitLab, который раньше растягивал блок обсуждения на пол-экрана.",
+      author: "GitLab",
+      at: "2026-12-04T10:00:00.000+0300",
+    },
   ],
   links: [
     { kind: "branch", reference: "feature/ABC-412-retries", title: null },
