@@ -616,6 +616,7 @@ fn display_name(v: Option<&Value>) -> Option<String> {
 fn field_to_string(v: &Value) -> Option<String> {
     match v {
         Value::String(s) if s.is_empty() => None,
+        Value::String(s) if is_noise_field_value(s) => None,
         Value::String(s) => Some(s.clone()),
         Value::Number(n) => Some(n.to_string()),
         Value::Bool(b) => Some(if *b { "да" } else { "нет" }.to_string()),
@@ -624,6 +625,7 @@ fn field_to_string(v: &Value) -> Option<String> {
             .or_else(|| o.get("value"))
             .or_else(|| o.get("name"))
             .and_then(|x| x.as_str())
+            .filter(|s| !is_noise_field_value(s))
             .map(|s| s.to_string()),
         Value::Array(items) => {
             let parts: Vec<String> = items.iter().filter_map(field_to_string).collect();
@@ -635,6 +637,18 @@ fn field_to_string(v: &Value) -> Option<String> {
         }
         _ => None,
     }
+}
+
+/// Jira Data Center иногда отдаёт в кастомных полях Java-объекты и LexoRank
+/// (`{summaryBean=com.atlassian...}`, `0|i005tj:`). Это не значения для человека.
+fn is_noise_field_value(raw: &str) -> bool {
+    let value = raw.trim();
+    (value.starts_with('{') && value.ends_with('}'))
+        || (value.starts_with('{') && value.contains('='))
+        || (value.contains('|')
+            && value.ends_with(':')
+            && !value.contains(' ')
+            && value.chars().next().is_some_and(|c| c.is_ascii_digit()))
 }
 
 /// Data Center присылает wiki-разметку: `h3.`, `*жирный*`, `{{code}}`,

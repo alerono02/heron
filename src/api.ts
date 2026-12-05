@@ -123,6 +123,9 @@ const demoDetail = (id: string): TaskDetail => ({
     ["customfield_10016", "Story Points", "5"],
     ["customfield_10020", "Sprint", "14.09, до 13 окт"],
     ["customfield_10101", "Команда", "Payments"],
+    ["created", "Создано", "2026-11-25T11:17:24.000+0300"],
+    ["customfield_19999", "Development", "{summaryBean=com.atlassian.jira.plugin...}"],
+    ["customfield_19998", "Rank", "0|i005tj:"],
   ],
   events: [
     {

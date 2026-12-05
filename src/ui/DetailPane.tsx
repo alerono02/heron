@@ -41,6 +41,23 @@ function formatDate(iso: string): string {
   return `${day} ${month}`;
 }
 
+/** Значения Jira: даты — по-человечески, служебные объекты — не показываем. */
+function formatFieldValue(raw: string): string {
+  const value = raw.trim();
+  const iso = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  if (iso) {
+    const day = Number(iso[3]);
+    const month = MONTHS[Number(iso[2]) - 1] ?? "";
+    return `${day} ${month} ${iso[1]}, ${iso[4]}:${iso[5]}`;
+  }
+  return value;
+}
+
+function isNoiseFieldValue(value: string): boolean {
+  const v = value.trim();
+  return (v.startsWith("{") && v.endsWith("}")) || /^\d+\|[^ ]+:$/.test(v) || v === "—";
+}
+
 const label = (k: string) => LABELS[k] ?? k.replace(/^customfield_\d+$/, "Поле Jira");
 const errorText = (e: unknown) => String(e).replace(/^Error:\s*/, "");
 
@@ -140,6 +157,9 @@ export default function DetailPane({
   // Jira иногда предлагает переход в тот же статус — не дублируем текущий.
   const availableTransitions = transitions.filter((t) => t.to_status !== row.status);
   const [left, right] = fieldsToRows(detail.fields);
+  const fieldRows = [...left, ...right]
+    .filter(([, , value]) => !isNoiseFieldValue(value))
+    .map(([key, name, value]) => [key, name, formatFieldValue(value)] as const);
   const blocks =
     detail.description_blocks?.length
       ? detail.description_blocks
@@ -262,9 +282,47 @@ export default function DetailPane({
           </span>
         </div>
 
+        {detail.epic_key && (
+          <div className="epicrow d-epic">
+            <span className="el">Эпик</span>
+            <button
+              className="epic-link"
+              onClick={() =>
+                baseUrl &&
+                openUrl(`${baseUrl.replace(/\/$/, "")}/browse/${detail.epic_key}`).catch(() => {})
+              }
+              disabled={!baseUrl}
+              title={baseUrl ? "Открыть эпик в Jira" : "Адрес Jira не настроен"}
+            >
+              <span className="k mono">{detail.epic_key}</span>
+              <span className="epic-sum">{detail.epic_summary}</span>
+              <svg width="9" height="9" viewBox="0 0 11 11" fill="none" aria-hidden="true">
+                <path d="M4 2H2.2A1.2 1.2 0 0 0 1 3.2v5.6A1.2 1.2 0 0 0 2.2 10h5.6A1.2 1.2 0 0 0 9 8.8V7" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" />
+                <path d="M6.5 1H10v3.5M10 1 5.5 5.5" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+          </div>
+        )}
         </div>
 
         <div className="d-scroll" ref={scrollRef}>
+        {fieldRows.length > 0 && (
+          <div className="jf-block jf-full">
+            <div className="jf-h">
+              Поля Jira<span>{fieldRows.length}</span>
+            </div>
+            <div className="jf">
+              {fieldRows.map(([k, name, v]) => (
+                <div className="jf-row" key={k}>
+                  <span className="jf-l">{labelOf(k, name)}</span>
+                  <span className="jf-v" title={v}>
+                    {v}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="d-cols">
         <div className="d-main">
           {blocks.length > 0 && (
@@ -344,50 +402,6 @@ export default function DetailPane({
           <Composer taskId={row.id} onSent={reload} />
         </div>
 
-        <aside className="rail">
-          {detail.epic_key && (
-            <div className="epicrow">
-              <span className="el">Эпик</span>
-              <button
-                className="epic-link"
-                onClick={() =>
-                  baseUrl &&
-                  openUrl(`${baseUrl.replace(/\/$/, "")}/browse/${detail.epic_key}`).catch(() => {})
-                }
-                disabled={!baseUrl}
-                title={baseUrl ? "Открыть эпик в Jira" : "Адрес Jira не настроен"}
-              >
-                <span className="k mono">{detail.epic_key}</span>
-                <span className="epic-sum">{detail.epic_summary}</span>
-                <svg width="9" height="9" viewBox="0 0 11 11" fill="none" aria-hidden="true">
-                  <path d="M4 2H2.2A1.2 1.2 0 0 0 1 3.2v5.6A1.2 1.2 0 0 0 2.2 10h5.6A1.2 1.2 0 0 0 9 8.8V7" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" />
-                  <path d="M6.5 1H10v3.5M10 1 5.5 5.5" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </button>
-            </div>
-          )}
-          {detail.fields.length > 0 && (
-            <div className="jf-block">
-              <div className="jf-h">
-                Поля Jira<span>{detail.fields.length}</span>
-              </div>
-              <div className="jf">
-                {[left, right].map((col, ci) => (
-                  <div className="jf-col" key={ci}>
-                    {col.map(([k, name, v]) => (
-                      <div className="jf-row" key={k}>
-                        <span className="jf-l">{labelOf(k, name)}</span>
-                        <span className="jf-v" title={v}>
-                          {v}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </aside>
         </div>
       </div>
 

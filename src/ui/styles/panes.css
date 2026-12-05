@@ -1628,3 +1628,45 @@
   grid-template-columns: 140px repeat(3, minmax(130px, 1fr));
 }
 
+/* Поля Jira — над описанием, на всю ширину; значения переносятся. */
+.d-head h1 {
+  max-width: none;
+}
+.desc {
+  max-width: none;
+}
+.d-cols {
+  grid-template-columns: minmax(0, 1fr);
+}
+.jf-block.jf-full {
+  margin: 0 0 16px;
+  border-top: 0;
+  padding-top: 0;
+}
+.jf-full .jf {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 6px 28px;
+  font-size: 12px;
+}
+.jf-full .jf-row {
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px;
+}
+.jf-full .jf-l {
+  white-space: nowrap;
+  overflow: visible;
+}
+.jf-full .jf-v {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.composer textarea {
+  width: 100%;
+  height: 96px;
+  min-height: 96px;
+  max-height: 96px;
+  resize: none;
+}
+
