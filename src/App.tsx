@@ -567,38 +567,39 @@ export default function App() {
         </div>
       </aside>
 
-      <section className="pane">
-        <div className="pane-head">
-          <div className="seg" role="tablist" aria-label="Вид">
-            {(["list", "board", "matrix"] as const).map((m) => (
-              <button
-                key={m}
-                role="tab"
-                aria-selected={mode === m}
-                className={mode === m ? "on" : ""}
-                onClick={() => setMode(m)}
-              >
-                {m === "list" ? "Список" : m === "board" ? "Доска" : "Матрица"}
-              </button>
-            ))}
-          </div>
-          <label className="search">
-            <svg width="11" height="11" viewBox="0 0 11 11" fill="none" aria-hidden="true">
-              <circle cx="4.8" cy="4.8" r="3.3" stroke="currentColor" strokeWidth="1.1" />
-              <path d="M7.3 7.3 9.6 9.6" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" />
-            </svg>
-            <input
-              ref={searchRef}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Поиск по задачам"
-              aria-label="Поиск по задачам"
-              autoComplete="off"
-              spellCheck={false}
-            />
-            <kbd>⌘K</kbd>
-          </label>
+      <header className="app-toolbar">
+        <div className="seg" role="tablist" aria-label="Вид">
+          {(["list", "board", "matrix"] as const).map((m) => (
+            <button
+              key={m}
+              role="tab"
+              aria-selected={mode === m}
+              className={mode === m ? "on" : ""}
+              onClick={() => setMode(m)}
+            >
+              {m === "list" ? "Список" : m === "board" ? "Доска" : "Матрица"}
+            </button>
+          ))}
         </div>
+        <label className="search">
+          <svg width="11" height="11" viewBox="0 0 11 11" fill="none" aria-hidden="true">
+            <circle cx="4.8" cy="4.8" r="3.3" stroke="currentColor" strokeWidth="1.1" />
+            <path d="M7.3 7.3 9.6 9.6" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" />
+          </svg>
+          <input
+            ref={searchRef}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Поиск по задачам"
+            aria-label="Поиск по задачам"
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <kbd>⌘K</kbd>
+        </label>
+      </header>
+
+      <section className="pane list-pane">
         <ListHeader
           title={listTitle}
           count={visibleRows.length}
@@ -686,7 +687,6 @@ export default function App() {
         id="detail-pane"
         className={`pane detail-pane${detailWidth < 700 ? " is-narrow" : ""}`}
       >
-        <div className="pane-head">Задача</div>
         <DetailPane
           taskId={selected}
           projects={projectList}
