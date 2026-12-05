@@ -193,6 +193,7 @@ export function MatrixView({
       <div className="mh">Доска</div>
       {STATUSES.map((s) => (
         <div className="mh" key={s.key}>
+          <span className={`d ${s.key}`} aria-hidden="true" />
           <span>{s.name}</span>
           <span className="count">{totals[s.key]}</span>
         </div>
@@ -200,19 +201,19 @@ export function MatrixView({
       {byProject.map((r) => (
         <div className="mrow" key={r.id}>
           <div className="mrh">
-            <span
-              className="dot"
-              style={{
-                background: r.color ?? jiraColor(r.project, projects),
-              }}
-            />
-            <span className="mrh-text">
-              <span className="p">{projectLabel(r.project)}</span>
+            <div className="p">{projectLabel(r.project)}</div>
+            <div className="b">
+              <span
+                className="dot"
+                style={{
+                  background: r.color ?? jiraColor(r.project, projects),
+                }}
+              />
               <span className="mrh-name">{r.name}</span>
-            </span>
-            <span className="count">
+            </div>
+            <div className="n">
               {tasksWord(r.cells.todo.length + r.cells.progress.length + r.cells.done.length)}
-            </span>
+            </div>
           </div>
           {STATUSES.map((s) => (
             <div className={`mcell${r.cells[s.key].length ? "" : " empty"}`} key={s.key}>

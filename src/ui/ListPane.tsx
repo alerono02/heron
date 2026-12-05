@@ -132,6 +132,7 @@ export default function ListPane({
             <button
               key={row.id}
               data-task-id={row.id}
+              aria-current={row.id === selected ? "true" : undefined}
               className={`row ${row.id === selected ? "on" : ""}`}
               onClick={() => onSelect(row.id)}
             >

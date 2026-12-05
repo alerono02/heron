@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   type TaskDetail,
   type Transition,
@@ -11,7 +11,7 @@ import Description, { blocksText, plainBlocks } from "./Description";
 import { groupCodeLinks, mrLabel, mrStateLabel, relativeAge } from "./code-links";
 import { plural } from "./ListHeader";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { jiraColor, jiraLabel } from "./ListPane";
+import { jiraColor, projectName } from "./ListPane";
 
 const LABELS: Record<string, string> = {
   issuetype: "Тип",
@@ -42,6 +42,7 @@ function formatDate(iso: string): string {
 }
 
 const label = (k: string) => LABELS[k] ?? k.replace(/^customfield_\d+$/, "Поле Jira");
+const errorText = (e: unknown) => String(e).replace(/^Error:\s*/, "");
 
 /** Подпись из Jira (`names`) важнее встроенного словаря. */
 const labelOf = (id: string, name?: string) =>
@@ -54,20 +55,21 @@ export default function DetailPane({
 }: {
   taskId: string | null;
   baseUrl?: string;
-  projects?: { id: string; color?: string | null }[];
+  projects?: { id: string; name?: string; color?: string | null }[];
 }) {
   const [detail, setDetail] = useState<TaskDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [transitions, setTransitions] = useState<Transition[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   const reload = useCallback(() => {
     if (!taskId) return;
     setError(null);
     getTask(taskId)
       .then(setDetail)
-      .catch((e) => setError(String(e)));
+      .catch((e) => setError(errorText(e)));
     taskTransitions(taskId)
       .then(setTransitions)
       .catch(() => setTransitions([]));
@@ -97,6 +99,11 @@ export default function DetailPane({
       document.removeEventListener("keydown", onKey);
     };
   }, [menuOpen]);
+
+  // Новая задача всегда открывается сверху, а не на середине прошлой.
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [taskId, detail?.row.id]);
 
   if (!taskId) {
     return (
@@ -141,8 +148,7 @@ export default function DetailPane({
 
   return (
     <div className="detail">
-      <div className="d-scroll">
-        <div className="d-head">
+      <div className="d-head">
         <div className="crumb">
           <span
             className="k"
@@ -151,7 +157,7 @@ export default function DetailPane({
             {row.key}
           </span>
           <span className="sep">·</span>
-          <span>{jiraLabel(row.jira_project || row.project_id, projects)}</span>
+          <span>{projectName(row.project_id, projects)}</span>
           <span style={{ flex: 1 }} />
           {baseUrl && (
             <button
@@ -212,7 +218,7 @@ export default function DetailPane({
                         await taskTransition(row.id, t.id);
                         reload();
                       } catch (e) {
-                        setError(String(e));
+                        setError(errorText(e));
                       }
                     }}
                   >
@@ -256,20 +262,21 @@ export default function DetailPane({
           </span>
         </div>
 
-        {blocks.length > 0 && (
-          <div className={`desc ${long && !expanded ? "clamped" : ""}`}>
-            <Description blocks={blocks} />
-          </div>
-        )}
-        {long && !expanded && (
-          <button className="more-btn" onClick={() => setExpanded(true)}>
-            Показать полностью
-          </button>
-        )}
         </div>
 
+        <div className="d-scroll" ref={scrollRef}>
         <div className="d-cols">
         <div className="d-main">
+          {blocks.length > 0 && (
+            <div className={`desc ${long && !expanded ? "clamped" : ""}`}>
+              <Description blocks={blocks} />
+            </div>
+          )}
+          {long && !expanded && (
+            <button className="more-btn" onClick={() => setExpanded(true)}>
+              Показать полностью
+            </button>
+          )}
           <div className="codewrap">
             <div className="h">
               <span>Код по ключу</span>

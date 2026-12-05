@@ -12,6 +12,8 @@ import "./ui/styles/tokens.css";
 import "./ui/styles/shell.css";
 import "./ui/styles/panes.css";
 
+const messageOf = (e: unknown) => String(e).replace(/^Error:\s*/, "");
+
 const PanelIcon = ({ side = "left" }: { side?: "left" | "right" }) => (
   <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
     <rect x="2" y="3" width="12" height="10" rx="2" stroke="currentColor" strokeWidth="1.3" />
@@ -80,11 +82,15 @@ export default function App() {
           setProjectMeta(Object.fromEntries(s.projects.map((p) => [p.id, p])));
         })
         .catch(() => {});
-      setSelected((cur) => cur ?? list[0]?.id ?? null);
+      // Если фильтр сменился и выбранной задачи в списке нет — открываем
+      // первую, иначе карточка показывает задачу вне текущей выборки.
+      setSelected((cur) =>
+        cur && list.some((row) => row.id === cur) ? cur : list[0]?.id ?? null,
+      );
     } catch (e) {
       if (seq === loadSeq.current) {
-        setLoadError(String(e));
-        setStatus(String(e));
+        setLoadError(messageOf(e));
+        setStatus(messageOf(e));
       }
     } finally {
       if (seq === loadSeq.current) setLoading(false);
@@ -115,15 +121,15 @@ export default function App() {
       notify(message);
       await load();
     } catch (e) {
-      setStatus(String(e));
-      notify(String(e));
+      setStatus(messageOf(e));
+      notify(messageOf(e));
     } finally {
       setBusy(false);
     }
   }, [load]);
 
   useEffect(() => {
-    load().catch((e) => setStatus(String(e)));
+    load().catch((e) => setStatus(messageOf(e)));
   }, [load]);
 
   // Поповер в менюбаре передаёт выбранную задачу через localStorage:
@@ -150,6 +156,8 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        // Меню статуса закрывает себя само; не очищаем заодно поиск.
+        if (document.querySelector(".menu")) return;
         if (settingsOpen) {
           setSettingsOpen(false);
           return;
@@ -229,6 +237,18 @@ export default function App() {
         })),
       ),
     [projectList, allRows],
+  );
+
+  // Матрица показывает только доски текущей выборки — как прототип.
+  const visibleBoards = useMemo(
+    () =>
+      allBoards.filter(
+        (b) =>
+          (!project || b.project_id === project) &&
+          (!jira || b.jira_project === jira) &&
+          (!board || b.id === board),
+      ),
+    [allBoards, project, jira, board],
   );
 
   const boardName = useMemo(() => {
@@ -551,7 +571,7 @@ export default function App() {
               selected={selected}
               onSelect={setSelected}
               projects={projectList}
-              boards={allBoards}
+              boards={visibleBoards}
             />
           )}
         </div>

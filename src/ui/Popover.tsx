@@ -36,6 +36,14 @@ export default function Popover() {
 
   const hide = () => getCurrentWindow().hide().catch(() => {});
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") hide();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
   const openMain = async () => {
     await invoke("open_main_window").catch(() => {});
     hide();

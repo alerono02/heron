@@ -48,18 +48,22 @@ const badge = (p: ProjectConfig) => (p.id || p.name || "?").slice(0, 1).toUpperC
 
 type Notify = {
   interval: string;
+  aggregation: string;
   level: string;
   quiet: boolean;
   quietFrom: string;
   quietTo: string;
+  skipOpened: boolean;
 };
 
 const NOTIFY_DEFAULT: Notify = {
   interval: "5",
+  aggregation: "5",
   level: "Баннер",
   quiet: true,
   quietFrom: "22:00",
   quietTo: "08:00",
+  skipOpened: true,
 };
 
 type Ai = { endpoint: string; model: string; key: string };
@@ -296,8 +300,8 @@ export default function SettingsSheet({
                         <span className="k">Доски</span> {boardName(p) || "ещё не найдены"}
                       </span>
                       <span>
-                        <span className="k">Токен</span>{" "}
-                        {present[p.id] ? <span className="ok">есть</span> : "нет"}
+                        <span className="k">Токен Jira</span>{" "}
+                        {present[p.id] ? <span className="ok">в Keychain</span> : "нет"}
                       </span>
                     </div>
 
@@ -655,6 +659,17 @@ export default function SettingsSheet({
                     <option value="15">каждые 15 минут</option>
                   </select>
                 </div>
+                <div className="row-line">
+                  <span className="lbl">Окно агрегации</span>
+                  <select
+                    aria-label="Окно агрегации"
+                    value={notify.aggregation}
+                    onChange={(e) => setNotify({ ...notify, aggregation: e.target.value })}
+                  >
+                    <option value="5">5 минут</option>
+                    <option value="15">15 минут</option>
+                  </select>
+                </div>
 
                 <div className="set-h">Когда беспокоить</div>
                 <div className="row-line">
@@ -695,6 +710,14 @@ export default function SettingsSheet({
                     />
                   </div>
                 )}
+                <label className="chk">
+                  <input
+                    type="checkbox"
+                    checked={notify.skipOpened}
+                    onChange={(e) => setNotify({ ...notify, skipOpened: e.target.checked })}
+                  />
+                  Не уведомлять о том, что я уже открыл
+                </label>
 
                 <div className="set-note">
                   Уведомления включатся вместе с поповером в менюбаре: пока приложение только
