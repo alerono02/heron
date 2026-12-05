@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { type DigestItem, type TaskRow, getDigest, listTasks, syncNow } from "../api";
+import { type DigestItem, type ProjectConfig, type TaskRow, getDigest, getSettings, listTasks, syncNow } from "../api";
 import { weekdayDate } from "./ListHeader";
 import { relativeAge } from "./code-links";
-import { projectColor } from "./ListPane";
+import { jiraColor } from "./ListPane";
 
 export default function Popover() {
   const [items, setItems] = useState<DigestItem[]>([]);
   const [rows, setRows] = useState<TaskRow[]>([]);
+  const [projects, setProjects] = useState<ProjectConfig[]>([]);
   const [status, setStatus] = useState("Загрузка…");
 
   useEffect(() => {
@@ -16,11 +17,13 @@ export default function Popover() {
     Promise.all([
       getDigest(true),
       listTasks({ mine_only: true, project: null, jira_project: null, board: null, query: null }),
+      getSettings().catch(() => ({ projects: [] })),
     ])
-      .then(([digest, tasks]) => {
+      .then(([digest, tasks, settings]) => {
         if (!alive) return;
         setItems(digest);
         setRows(tasks);
+        setProjects(settings.projects);
         setStatus(digest.length ? "" : "Всё спокойно");
       })
       .catch((e) => {
@@ -68,7 +71,10 @@ export default function Popover() {
               onClick={() => openTask(i.task_id)}
             >
               <span className={`digest-dot d-${i.kind}`} aria-hidden="true" />
-              <span className="digest-key" style={{ color: projectColor(i.key.split("-")[0]) }}>
+              <span
+                className="digest-key"
+                style={{ color: jiraColor(i.key.split("-")[0], projects) }}
+              >
                 {i.key}
               </span>
               <span className="digest-text">{i.text}</span>
@@ -83,7 +89,7 @@ export default function Popover() {
             <button className="prow" key={row.id} onClick={() => openTask(row.id)}>
               <span
                 className="mono"
-                style={{ color: projectColor(row.jira_project || row.project_id) }}
+                style={{ color: jiraColor(row.jira_project || row.project_id, projects) }}
               >
                 {row.key}
               </span>
