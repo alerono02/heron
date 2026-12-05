@@ -19,6 +19,7 @@ fn project(boards: usize) -> ProjectConfig {
                 id: format!("abc-b{i}"),
                 name: format!("Доска {i}"),
                 jql: format!("project = ABC AND sprint = {i}"),
+                color: None,
             })
             .collect(),
     }

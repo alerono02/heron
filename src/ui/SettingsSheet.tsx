@@ -180,6 +180,63 @@ export default function SettingsSheet({ onClose }: { onClose: () => void }) {
                     />
                   </label>
                 </div>
+                <label>Доски проекта</label>
+                {p.boards.map((b, bi) => (
+                  <div className="grid2" key={b.id || bi}>
+                    <input
+                      value={b.name}
+                      placeholder="Название доски"
+                      onChange={(e) =>
+                        update(i, {
+                          boards: p.boards.map((x, k) => (k === bi ? { ...x, name: e.target.value } : x)),
+                        })
+                      }
+                    />
+                    <div className="row-actions">
+                      <input
+                        value={b.color ?? ""}
+                        placeholder="#c39bf0"
+                        style={{ width: 90 }}
+                        onChange={(e) =>
+                          update(i, {
+                            boards: p.boards.map((x, k) =>
+                              k === bi ? { ...x, color: e.target.value || null } : x,
+                            ),
+                          })
+                        }
+                      />
+                      <input
+                        value={b.jql}
+                        placeholder="project = PLAVNO AND board = 42"
+                        onChange={(e) =>
+                          update(i, {
+                            boards: p.boards.map((x, k) => (k === bi ? { ...x, jql: e.target.value } : x)),
+                          })
+                        }
+                      />
+                      <button
+                        onClick={() =>
+                          update(i, { boards: p.boards.filter((_, k) => k !== bi) })
+                        }
+                      >
+                        ×
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                <button
+                  className="add-project"
+                  onClick={() =>
+                    update(i, {
+                      boards: [
+                        ...p.boards,
+                        { id: `${p.id}-${p.boards.length + 1}`, name: "", jql: p.jql, color: null },
+                      ],
+                    })
+                  }
+                >
+                  + Добавить доску
+                </button>
                 <label>
                   База GitLab (для MR)
                   <input

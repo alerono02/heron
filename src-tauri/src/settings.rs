@@ -25,6 +25,8 @@ pub struct BoardConfig {
     pub id: String,
     pub name: String,
     pub jql: String,
+    #[serde(default)]
+    pub color: Option<String>,
 }
 
 /// Доски проекта. Проект без настроенных досок живёт в одной синтетической —
@@ -35,6 +37,7 @@ pub fn effective_boards(project: &ProjectConfig) -> Vec<BoardConfig> {
             id: format!("{}-all", project.id),
             name: "Всё".to_string(),
             jql: project.jql.clone(),
+            color: None,
         }];
     }
     project.boards.clone()

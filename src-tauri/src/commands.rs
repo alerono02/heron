@@ -239,6 +239,7 @@ pub struct BoardInfo {
     pub id: String,
     pub name: String,
     pub count: usize,
+    pub color: Option<String>,
 }
 
 #[tauri::command]
@@ -256,6 +257,7 @@ pub fn boards_get(project_id: String, mine_only: bool) -> Result<Vec<BoardInfo>,
             count: counts.iter().find(|(id, _)| id == &b.id).map(|(_, c)| *c).unwrap_or(0),
             id: b.id,
             name: b.name,
+            color: b.color,
         })
         .collect())
 }

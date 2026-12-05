@@ -565,3 +565,4 @@
 .epic-link svg { color: var(--t4); align-self: center; }
 .epic-link:hover:not(:disabled) { color: var(--t1); }
 .epic-link:disabled { cursor: default; }
+.nav-item.sub .board-dot { width: 6px; height: 6px; border-radius: 2px; flex: none; }
