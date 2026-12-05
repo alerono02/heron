@@ -41,12 +41,12 @@
 
 **Files:**
 - Create: `heron/` (scaffold tauri)
-- Create: `heron/src-tauri/src/lib.rs`
-- Create: `heron/src-tauri/src/main.rs`
-- Create: `heron/src/App.tsx`
-- Create: `heron/src/ui/styles/tokens.css`
-- Modify: `heron/src-tauri/tauri.conf.json`
-- Test: `heron/src-tauri/tests/window.rs` не нужен; шаг проверки — ручной запуск
+- Create: `src-tauri/src/lib.rs`
+- Create: `src-tauri/src/main.rs`
+- Create: `src/App.tsx`
+- Create: `src/ui/styles/tokens.css`
+- Modify: `src-tauri/tauri.conf.json`
+- Test: `src-tauri/tests/window.rs` не нужен; шаг проверки — ручной запуск
 
 **Interfaces:**
 - Consumes: ничего.
@@ -56,8 +56,8 @@
 
 ```bash
 cd /Users/arybakov/Documents/deepseek-harness/default-workspace
-pnpm create tauri-app@latest heron --template react-ts --manager pnpm --yes
-cd heron && pnpm install
+pnpm create tauri-app@latest . --template react-ts --manager pnpm --yes
+pnpm install
 ```
 
 Ожидается: каталог `heron/` с `src/` и `src-tauri/`, `pnpm tauri dev` в конце шага не запускать.
@@ -82,7 +82,7 @@ Expected: открывается окно Heron с тремя пустыми п�
 - [ ] **Step 6: Коммит**
 
 ```bash
-git add heron && git commit -m "chore: scaffold tauri app with three-pane shell"
+git add -A && git commit -m "chore: scaffold tauri app with three-pane shell"
 ```
 
 ---
@@ -90,13 +90,13 @@ git add heron && git commit -m "chore: scaffold tauri app with three-pane shell"
 ### Task 2: Настройки проекта и Keychain
 
 **Files:**
-- Create: `heron/src-tauri/src/settings.rs`
-- Create: `heron/src-tauri/src/secrets.rs`
-- Create: `heron/src-tauri/src/commands.rs`
-- Modify: `heron/src-tauri/src/lib.rs`
-- Modify: `heron/src-tauri/Cargo.toml` (`keyring = "3"`, `dirs = "5"`)
-- Create: `heron/src/ui/SettingsSheet.tsx`
-- Test: `heron/src-tauri/src/settings.rs` (`#[cfg(test)] mod tests`)
+- Create: `src-tauri/src/settings.rs`
+- Create: `src-tauri/src/secrets.rs`
+- Create: `src-tauri/src/commands.rs`
+- Modify: `src-tauri/src/lib.rs`
+- Modify: `src-tauri/Cargo.toml` (`keyring = "3"`, `dirs = "5"`)
+- Create: `src/ui/SettingsSheet.tsx`
+- Test: `src-tauri/src/settings.rs` (`#[cfg(test)] mod tests`)
 
 **Interfaces:**
 - Consumes: каркас из Task 1.
@@ -129,7 +129,7 @@ fn missing_email_is_fine_for_data_center() {
 
 - [ ] **Step 2: Запустить и убедиться, что падает**
 
-Run: `cd heron/src-tauri && cargo test settings`
+Run: `cd src-tauri && cargo test settings`
 Expected: FAIL — `validate` не существует.
 
 - [ ] **Step 3: Реализовать `ProjectConfig::validate(&self) -> Result<(), SettingsError>`**
@@ -164,7 +164,7 @@ Expected: PASS.
 - [ ] **Step 8: Коммит**
 
 ```bash
-git add heron && git commit -m "feat: project settings with keychain-backed tokens"
+git add -A && git commit -m "feat: project settings with keychain-backed tokens"
 ```
 
 ---
@@ -172,11 +172,11 @@ git add heron && git commit -m "feat: project settings with keychain-backed toke
 ### Task 3: Jira REST — чтение
 
 **Files:**
-- Create: `heron/src-tauri/src/jira/mod.rs`
-- Create: `heron/src-tauri/src/jira/model.rs`
-- Create: `heron/src-tauri/tests/fixtures/cloud_issue.json`
-- Create: `heron/src-tauri/tests/fixtures/dc_issue.json`
-- Test: `heron/src-tauri/src/jira/mod.rs` (`#[cfg(test)]`)
+- Create: `src-tauri/src/jira/mod.rs`
+- Create: `src-tauri/src/jira/model.rs`
+- Create: `src-tauri/tests/fixtures/cloud_issue.json`
+- Create: `src-tauri/tests/fixtures/dc_issue.json`
+- Test: `src-tauri/src/jira/mod.rs` (`#[cfg(test)]`)
 
 **Interfaces:**
 - Consumes: `ProjectConfig`, `AuthMode`, `secrets::load_token`.
@@ -250,7 +250,7 @@ fn parses_dc_issue_with_plain_description() {
 - [ ] **Step 8: Коммит**
 
 ```bash
-git add heron && git commit -m "feat: jira rest client with cloud and dc auth"
+git add -A && git commit -m "feat: jira rest client with cloud and dc auth"
 ```
 
 ---
@@ -258,10 +258,10 @@ git add heron && git commit -m "feat: jira rest client with cloud and dc auth"
 ### Task 4: Хранилище SQLite
 
 **Files:**
-- Create: `heron/src-tauri/src/store/mod.rs`
-- Create: `heron/src-tauri/src/store/migrations/001_init.sql`
-- Modify: `heron/src-tauri/Cargo.toml` (`rusqlite = { version = "0.32", features = ["bundled"] }`)
-- Test: `heron/src-tauri/src/store/mod.rs` (`#[cfg(test)]`)
+- Create: `src-tauri/src/store/mod.rs`
+- Create: `src-tauri/src/store/migrations/001_init.sql`
+- Modify: `src-tauri/Cargo.toml` (`rusqlite = { version = "0.32", features = ["bundled"] }`)
+- Test: `src-tauri/src/store/mod.rs` (`#[cfg(test)]`)
 
 **Interfaces:**
 - Consumes: `JiraIssue`.
@@ -332,7 +332,7 @@ Run: `cargo test store::` → PASS.
 - [ ] **Step 6: Коммит**
 
 ```bash
-git add heron && git commit -m "feat: sqlite store with migrations and task upsert"
+git add -A && git commit -m "feat: sqlite store with migrations and task upsert"
 ```
 
 ---
@@ -340,11 +340,11 @@ git add heron && git commit -m "feat: sqlite store with migrations and task upse
 ### Task 5: Синхронизация и список задач
 
 **Files:**
-- Create: `heron/src-tauri/src/sync.rs`
-- Modify: `heron/src-tauri/src/commands.rs`
-- Modify: `heron/src-tauri/src/lib.rs`
-- Create: `heron/src/api.ts`
-- Test: `heron/src-tauri/src/sync.rs` (`#[cfg(test)]`)
+- Create: `src-tauri/src/sync.rs`
+- Modify: `src-tauri/src/commands.rs`
+- Modify: `src-tauri/src/lib.rs`
+- Create: `src/api.ts`
+- Test: `src-tauri/src/sync.rs` (`#[cfg(test)]`)
 
 **Interfaces:**
 - Consumes: `JiraClient`, `Store`.
@@ -388,7 +388,7 @@ Expected: в консоли `sync: ABC fetched=42`, в SQLite (`sqlite3 ~/Librar
 - [ ] **Step 6: Коммит**
 
 ```bash
-git add heron && git commit -m "feat: periodic jira sync into local snapshot"
+git add -A && git commit -m "feat: periodic jira sync into local snapshot"
 ```
 
 ---
@@ -396,11 +396,11 @@ git add heron && git commit -m "feat: periodic jira sync into local snapshot"
 ### Task 6: Git и MR
 
 **Files:**
-- Create: `heron/src-tauri/src/git/mod.rs`
-- Create: `heron/src-tauri/src/git/mr.rs`
-- Create: `heron/src-tauri/src/git/tests.rs`
-- Modify: `heron/src-tauri/src/sync.rs`
-- Test: `heron/src-tauri/tests/git_tmp_repo.rs`
+- Create: `src-tauri/src/git/mod.rs`
+- Create: `src-tauri/src/git/mr.rs`
+- Create: `src-tauri/src/git/tests.rs`
+- Modify: `src-tauri/src/sync.rs`
+- Test: `src-tauri/tests/git_tmp_repo.rs`
 
 **Interfaces:**
 - Consumes: `Store`, `RepoConfig { path: PathBuf, integration_branch: String }` (добавить в `ProjectConfig.repos: Vec<RepoConfig>`).
@@ -455,7 +455,7 @@ fn task_without_branch_returns_empty_refs() {
 - [ ] **Step 7: Коммит**
 
 ```bash
-git add heron && git commit -m "feat: read git refs and detect open mr into integration branch"
+git add -A && git commit -m "feat: read git refs and detect open mr into integration branch"
 ```
 
 ---
@@ -463,11 +463,11 @@ git add heron && git commit -m "feat: read git refs and detect open mr into inte
 ### Task 7: Список задач в интерфейсе
 
 **Files:**
-- Create: `heron/src/ui/ListPane.tsx`
-- Create: `heron/src/ui/Toolbar.tsx`
-- Modify: `heron/src/App.tsx`
-- Modify: `heron/src/api.ts`
-- Test: `heron/src/ui/list.test.ts` (vitest, чистые функции)
+- Create: `src/ui/ListPane.tsx`
+- Create: `src/ui/Toolbar.tsx`
+- Modify: `src/App.tsx`
+- Modify: `src/api.ts`
+- Test: `src/ui/list.test.ts` (vitest, чистые функции)
 
 **Interfaces:**
 - Consumes: `listTasks`, `TaskRow`.
@@ -484,7 +484,7 @@ it("shows mr when present and commits otherwise", () => {
 
 - [ ] **Step 2: Запустить — падает**
 
-Run: `cd heron && pnpm vitest run src/ui/list.test.ts`
+Run: `pnpm vitest run src/ui/list.test.ts`
 Expected: FAIL.
 
 - [ ] **Step 3: Реализовать `formatMeta` и `groupByProject`**
@@ -507,7 +507,7 @@ Expected: в списке настоящие задачи из Jira; выклю�
 - [ ] **Step 7: Коммит**
 
 ```bash
-git add heron && git commit -m "feat: real task list with mine-only filter"
+git add -A && git commit -m "feat: real task list with mine-only filter"
 ```
 
 ---
@@ -515,11 +515,11 @@ git add heron && git commit -m "feat: real task list with mine-only filter"
 ### Task 8: Карточка задачи
 
 **Files:**
-- Create: `heron/src/ui/DetailPane.tsx`
-- Create: `heron/src/ui/StatusMenu.tsx`
-- Modify: `heron/src/App.tsx`
-- Modify: `heron/src/api.ts`
-- Test: `heron/src/ui/detail.test.ts`
+- Create: `src/ui/DetailPane.tsx`
+- Create: `src/ui/StatusMenu.tsx`
+- Modify: `src/App.tsx`
+- Modify: `src/api.ts`
+- Test: `src/ui/detail.test.ts`
 
 **Interfaces:**
 - Consumes: `getTask(id)`, `TaskDetail { row, description, fields: [string,string][], events: EventRow[], refs, transitions }`.
@@ -556,7 +556,7 @@ Expected: обе карточки открываются, у второй нет
 - [ ] **Step 6: Коммит**
 
 ```bash
-git add heron && git commit -m "feat: task detail card with code and fields"
+git add -A && git commit -m "feat: task detail card with code and fields"
 ```
 
 ---
@@ -564,10 +564,10 @@ git add heron && git commit -m "feat: task detail card with code and fields"
 ### Task 9: Смена статуса
 
 **Files:**
-- Modify: `heron/src-tauri/src/jira/mod.rs`
-- Modify: `heron/src-tauri/src/commands.rs`
-- Modify: `heron/src/ui/StatusMenu.tsx`
-- Test: `heron/src-tauri/src/jira/mod.rs`
+- Modify: `src-tauri/src/jira/mod.rs`
+- Modify: `src-tauri/src/commands.rs`
+- Modify: `src/ui/StatusMenu.tsx`
+- Test: `src-tauri/src/jira/mod.rs`
 
 **Interfaces:**
 - Consumes: `JiraClient::transitions`, `Store`.
@@ -603,7 +603,7 @@ Expected: статус в приложении и в Jira совпадает; в
 - [ ] **Step 6: Коммит**
 
 ```bash
-git add heron && git commit -m "feat: change issue status through jira transitions"
+git add -A && git commit -m "feat: change issue status through jira transitions"
 ```
 
 ---
@@ -611,12 +611,12 @@ git add heron && git commit -m "feat: change issue status through jira transitio
 ### Task 10: Комментарий
 
 **Files:**
-- Create: `heron/src-tauri/src/comments.rs`
-- Create: `heron/src/ui/Composer.tsx`
-- Modify: `heron/src-tauri/src/jira/mod.rs`
-- Modify: `heron/src-tauri/src/commands.rs`
-- Modify: `heron/src/ui/DetailPane.tsx`
-- Test: `heron/src-tauri/src/comments.rs`
+- Create: `src-tauri/src/comments.rs`
+- Create: `src/ui/Composer.tsx`
+- Modify: `src-tauri/src/jira/mod.rs`
+- Modify: `src-tauri/src/commands.rs`
+- Modify: `src/ui/DetailPane.tsx`
+- Test: `src-tauri/src/comments.rs`
 
 **Interfaces:**
 - Consumes: `Store` (`draft`), `JiraClient`.
@@ -681,7 +681,7 @@ Expected: комментарий виден в Jira от моего имени; 
 - [ ] **Step 8: Коммит**
 
 ```bash
-git add heron && git commit -m "feat: comment composer with local draft and jira posting"
+git add -A && git commit -m "feat: comment composer with local draft and jira posting"
 ```
 
 ---
