@@ -1,4 +1,7 @@
 import type { TaskRow } from "../api";
+import { projectColor } from "./ListPane";
+
+type Projects = { id: string; color?: string | null }[];
 
 export type StatusKey = "todo" | "progress" | "done";
 export const STATUSES: { key: StatusKey; name: string }[] = [
@@ -46,17 +49,56 @@ export function matrixRows(
   return result;
 }
 
-function Card({ row, selected, onSelect }: { row: TaskRow; selected: string | null; onSelect: (id: string) => void }) {
+function Card({
+  row,
+  selected,
+  onSelect,
+  projects,
+}: {
+  row: TaskRow;
+  selected: string | null;
+  onSelect: (id: string) => void;
+  projects: Projects;
+}) {
   return (
     <button className={`kcard ${row.id === selected ? "on" : ""}`} onClick={() => onSelect(row.id)}>
-      <span className="kcard-key">{row.key}</span>
+      <span className="kcard-key" style={{ color: projectColor(row.project_id, projects) }}>
+        {row.key}
+      </span>
       <span className="kcard-title">{row.title}</span>
-      <span className="kcard-meta">{row.mr_num ? `${row.mr_num} → ${row.mr_target}` : row.status}</span>
+      <span className="kcard-meta">
+        {row.mr_num ? (
+          <>
+            <span className="kcard-branch">
+              {row.mr_num} → {row.mr_target}
+            </span>
+            <span className="revtag">можно ревьюить</span>
+          </>
+        ) : row.branch ? (
+          <span className="kcard-branch">{row.branch}</span>
+        ) : (
+          <>
+            <span className={`dot-st ${row.status_category}`} />
+            <span>{row.status}</span>
+            <span className="kcard-none">кода нет</span>
+          </>
+        )}
+      </span>
     </button>
   );
 }
 
-export function BoardView({ rows, selected, onSelect }: { rows: TaskRow[]; selected: string | null; onSelect: (id: string) => void }) {
+export function BoardView({
+  rows,
+  selected,
+  onSelect,
+  projects = [],
+}: {
+  rows: TaskRow[];
+  selected: string | null;
+  onSelect: (id: string) => void;
+  projects?: Projects;
+}) {
   const cols = groupByStatus(rows);
   return (
     <div className="kanban">
@@ -67,15 +109,26 @@ export function BoardView({ rows, selected, onSelect }: { rows: TaskRow[]; selec
             <span className="count">{cols[s.key].length}</span>
           </div>
           {cols[s.key].map((row) => (
-            <Card key={row.id} row={row} selected={selected} onSelect={onSelect} />
+            <Card key={row.id} row={row} selected={selected} onSelect={onSelect} projects={projects} />
           ))}
+          {cols[s.key].length === 0 && <div className="kempty">пусто</div>}
         </div>
       ))}
     </div>
   );
 }
 
-export function MatrixView({ rows, selected, onSelect }: { rows: TaskRow[]; selected: string | null; onSelect: (id: string) => void }) {
+export function MatrixView({
+  rows,
+  selected,
+  onSelect,
+  projects = [],
+}: {
+  rows: TaskRow[];
+  selected: string | null;
+  onSelect: (id: string) => void;
+  projects?: Projects;
+}) {
   const boards = [...new Set(rows.map((r) => `${r.project_id}`))].map((id) => ({ id, name: id }));
   const byProject = boards.map((b) => {
     const cells = groupByStatus(rows.filter((r) => r.project_id === b.id));
@@ -90,15 +143,22 @@ export function MatrixView({ rows, selected, onSelect }: { rows: TaskRow[]; sele
     <div className="mtable">
       <div className="mh">Проект</div>
       {STATUSES.map((s) => (
-        <div className="mh" key={s.key}>{s.name}</div>
+        <div className="mh" key={s.key}>
+          <span>{s.name}</span>
+          <span className="count">{totals[s.key]}</span>
+        </div>
       ))}
       {byProject.map((r) => (
         <div className="mrow" key={r.board}>
-          <div className="mrh"><span>{r.board}</span><span className="count">{r.total}</span></div>
+          <div className="mrh">
+            <span className="dot" style={{ background: projectColor(r.board, projects) }} />
+            <span className="mrh-name">{r.board}</span>
+            <span className="count">{r.total}</span>
+          </div>
           {STATUSES.map((s) => (
-            <div className="mcell" key={s.key}>
+            <div className={`mcell${r.cells[s.key].length ? "" : " empty"}`} key={s.key}>
               {r.cells[s.key].map((row) => (
-                <Card key={row.id} row={row} selected={selected} onSelect={onSelect} />
+                <Card key={row.id} row={row} selected={selected} onSelect={onSelect} projects={projects} />
               ))}
             </div>
           ))}

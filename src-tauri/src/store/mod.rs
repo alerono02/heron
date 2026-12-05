@@ -42,6 +42,11 @@ pub struct TaskRow {
     pub mr_num: Option<String>,
     pub mr_target: Option<String>,
     pub is_mine: bool,
+    /// Имя ветки по ключу задачи, если она нашлась в клоне.
+    pub branch: Option<String>,
+    /// Активность за 7 дней, от старого к сегодняшнему: 1 — был коммит,
+    /// комментарий или смена статуса.
+    pub activity: Vec<u8>,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
@@ -58,6 +63,8 @@ pub struct LinkRow {
     pub kind: String,
     pub reference: String,
     pub title: Option<String>,
+    /// Для коммитов — дата коммита, иначе момент записи.
+    pub updated_at: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
@@ -148,7 +155,8 @@ impl Store {
             "SELECT t.id, t.jira_key, t.project_id, t.summary, t.status, t.status_category,
                     t.updated_at, t.is_mine,
                     (SELECT COUNT(*) FROM link l WHERE l.task_id = t.id AND l.kind = 'branch'),
-                    (SELECT l.reference FROM link l WHERE l.task_id = t.id AND l.kind = 'mr' LIMIT 1)
+                    (SELECT l.reference FROM link l WHERE l.task_id = t.id AND l.kind = 'mr' LIMIT 1),
+                    (SELECT l.reference FROM link l WHERE l.task_id = t.id AND l.kind = 'branch' LIMIT 1)
              FROM task t WHERE 1=1",
         );
         let mut args: Vec<rusqlite::types::Value> = Vec::new();
@@ -198,10 +206,41 @@ impl Store {
                     has_branch: r.get::<_, i64>(8)? > 0,
                     mr_num,
                     mr_target,
+                    branch: r.get(10)?,
+                    activity: Vec::new(),
                 })
             })?
             .collect::<std::result::Result<Vec<_>, _>>()?;
+        let activity = self.activity_by_task()?;
+        let mut rows = rows;
+        for row in &mut rows {
+            row.activity = activity.get(&row.id).cloned().unwrap_or_else(|| vec![0; 7]);
+        }
         Ok(rows)
+    }
+
+    /// Активность по дням за последнюю неделю: коммиты и события Jira.
+    fn activity_by_task(&self) -> Result<std::collections::HashMap<String, Vec<u8>>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT task_id, CAST(julianday('now','start of day') - julianday(date(ts)) AS INTEGER) AS ago
+             FROM (
+                SELECT task_id, at AS ts FROM event WHERE at <> ''
+                UNION ALL
+                SELECT task_id, updated_at AS ts FROM link
+                 WHERE kind = 'commit' AND updated_at IS NOT NULL AND updated_at <> ''
+             )
+             WHERE ago BETWEEN 0 AND 6",
+        )?;
+        let mut out: std::collections::HashMap<String, Vec<u8>> = std::collections::HashMap::new();
+        let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?;
+        for row in rows {
+            let (task_id, ago) = row?;
+            let slot = out.entry(task_id).or_insert_with(|| vec![0; 7]);
+            if let Some(cell) = slot.get_mut((6 - ago) as usize) {
+                *cell = 1;
+            }
+        }
+        Ok(out)
     }
 
     pub fn get_task(&self, task_id: &str) -> Result<Option<TaskDetail>> {
@@ -224,6 +263,8 @@ impl Store {
                         has_branch: false,
                         mr_num: None,
                         mr_target: None,
+                        branch: None,
+                        activity: Vec::new(),
                     })
                 },
             )
@@ -263,7 +304,7 @@ impl Store {
             .collect::<std::result::Result<Vec<_>, _>>()?;
 
         let mut lk = self.conn.prepare(
-            "SELECT kind, reference, title FROM link WHERE task_id = ?1 ORDER BY kind, reference",
+            "SELECT kind, reference, title, updated_at FROM link WHERE task_id = ?1 ORDER BY kind, reference",
         )?;
         let links = lk
             .query_map(params![task_id], |r| {
@@ -271,6 +312,7 @@ impl Store {
                     kind: r.get(0)?,
                     reference: r.get(1)?,
                     title: r.get(2)?,
+                    updated_at: r.get(3)?,
                 })
             })?
             .collect::<std::result::Result<Vec<_>, _>>()?;
@@ -306,7 +348,8 @@ impl Store {
             "SELECT t.id, t.jira_key, t.project_id, t.summary, t.status, t.status_category,
                     t.updated_at, t.is_mine,
                     (SELECT COUNT(*) FROM link l WHERE l.task_id = t.id AND l.kind = 'branch'),
-                    (SELECT l.reference FROM link l WHERE l.task_id = t.id AND l.kind = 'mr' LIMIT 1)
+                    (SELECT l.reference FROM link l WHERE l.task_id = t.id AND l.kind = 'mr' LIMIT 1),
+                    (SELECT l.reference FROM link l WHERE l.task_id = t.id AND l.kind = 'branch' LIMIT 1)
              FROM task t
              WHERE t.is_mine = 0
                AND EXISTS (SELECT 1 FROM link l WHERE l.task_id = t.id AND l.kind = 'mr')
@@ -334,9 +377,16 @@ impl Store {
                     has_branch: r.get::<_, i64>(8)? > 0,
                     mr_num,
                     mr_target,
+                    branch: r.get(10)?,
+                    activity: Vec::new(),
                 })
             })?
             .collect::<std::result::Result<Vec<_>, _>>()?;
+        let activity = self.activity_by_task()?;
+        let mut rows = rows;
+        for row in &mut rows {
+            row.activity = activity.get(&row.id).cloned().unwrap_or_else(|| vec![0; 7]);
+        }
         Ok(rows)
     }
 
@@ -361,8 +411,8 @@ impl Store {
         for l in links {
             self.conn.execute(
                 "INSERT OR REPLACE INTO link (task_id, kind, reference, title, updated_at)
-                 VALUES (?1, ?2, ?3, ?4, datetime('now'))",
-                params![task_id, l.kind, l.reference, l.title],
+                 VALUES (?1, ?2, ?3, ?4, COALESCE(?5, datetime('now')))",
+                params![task_id, l.kind, l.reference, l.title, l.updated_at],
             )?;
         }
         Ok(())

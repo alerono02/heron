@@ -103,6 +103,17 @@ const demoDetail = (id: string): TaskDetail => ({
   ],
 });
 
+const demoActivity = [
+  [1, 1, 1, 0, 1, 0, 0],
+  [0, 1, 1, 1, 1, 0, 0],
+  [0, 0, 1, 0, 0, 0, 0],
+  [0, 0, 0, 1, 1, 1, 1],
+];
+demoRows.forEach((r, i) => {
+  r.activity = demoActivity[i] ?? [0, 0, 0, 0, 0, 0, 0];
+  r.branch = r.has_branch ? `feature/${r.key.toLowerCase()}` : null;
+});
+
 export type AuthMode = "cloud" | "dc";
 
 export interface RepoConfig {
@@ -192,6 +203,8 @@ export interface TaskRow {
   mr_num: string | null;
   mr_target: string | null;
   is_mine: boolean;
+  branch?: string | null;
+  activity?: number[];
 }
 
 export interface SyncReport {

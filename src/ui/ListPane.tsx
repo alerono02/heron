@@ -84,6 +84,14 @@ export default function ListPane({
                 )}
                 {row.mr_num && <span className="revtag">можно ревьюить</span>}
               </span>
+              <span
+                className={`strip${(row.activity ?? []).some(Boolean) ? "" : " stale"}`}
+                aria-hidden="true"
+              >
+                {(row.activity ?? [0, 0, 0, 0, 0, 0, 0]).map((v, i) => (
+                  <i key={i} className={v ? "on" : ""} />
+                ))}
+              </span>
               <span className="ago">{age(row.updated)}</span>
             </button>
           ))}

@@ -26,10 +26,10 @@ fn review_lists_only_foreign_tasks_with_mr() {
     store.upsert_task("abc", &issue("ABC-456", false), false).unwrap();
     store.upsert_task("abc", &issue("ABC-457", true), true).unwrap();
     store
-        .replace_links("abc:ABC-455", &[LinkRow { kind: "mr".into(), reference: "!218 develop".into(), title: None }])
+        .replace_links("abc:ABC-455", &[LinkRow { kind: "mr".into(), reference: "!218 develop".into(), title: None, updated_at: None }])
         .unwrap();
     store
-        .replace_links("abc:ABC-457", &[LinkRow { kind: "mr".into(), reference: "!219 develop".into(), title: None }])
+        .replace_links("abc:ABC-457", &[LinkRow { kind: "mr".into(), reference: "!219 develop".into(), title: None, updated_at: None }])
         .unwrap();
     let rows = store.review_tasks().unwrap();
     assert_eq!(rows.len(), 1);

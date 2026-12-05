@@ -25,11 +25,7 @@ fn seeded() -> Store {
     store.upsert_task("abc", &issue("ABC-1", "2026-12-05T09:00:00.000+0300"), true).unwrap();
     store.upsert_task("abc", &issue("ABC-2", "2026-11-28T09:00:00.000+0300"), true).unwrap();
     store
-        .replace_links("abc:ABC-1", &[LinkRow {
-            kind: "mr".into(),
-            reference: "!220 develop".into(),
-            title: Some("opened".into()),
-        }])
+        .replace_links("abc:ABC-1", &[LinkRow { kind: "mr".into(), reference: "!220 develop".into(), title: Some("opened".into()), updated_at: None }])
         .unwrap();
     store
 }

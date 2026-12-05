@@ -979,3 +979,52 @@
 .tabs button { padding: 4px 10px; border-radius: 6px; font-size: 12.5px; color: var(--t3); }
 .tabs button.on { background: var(--raise2); color: var(--t1); }
 .row-actions button.on { color: var(--t1); border-color: var(--t3); }
+
+/* доска и матрица занимают широкую колонку, карточка справа уже */
+.app.mode-board,
+.app.mode-matrix {
+  grid-template-columns: 250px minmax(0, 1fr) 392px;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 26px;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 13px;
+  border-radius: 20px;
+  background: #31313b;
+  border: 1px solid #444450;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+  font-size: 13.5px;
+  color: #d8d8e0;
+  animation: toast-in 0.18s var(--ease);
+}
+.toast-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--good);
+  flex: none;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* в режимах доски и матрицы карточка уже — поля Jira уходят под описание */
+.app.mode-board .d-cols,
+.app.mode-matrix .d-cols {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 22px;
+}

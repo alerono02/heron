@@ -37,6 +37,7 @@ export default function App() {
   const [collapsed, setCollapsed] = useState(false);
   const [project, setProject] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const list = await listTasks({
@@ -61,20 +62,26 @@ export default function App() {
     list.forEach((r) => { if (r.project_id) (window as any).__heronProjects = (window as any).__heronProjects || {}; });
   }, [onlyMine, project, board]);
 
+  const notify = useCallback((text: string) => {
+    setToast(text);
+    window.setTimeout(() => setToast((cur) => (cur === text ? null : cur)), 2400);
+  }, []);
+
   const sync = useCallback(async () => {
     setBusy(true);
     setStatus("Синхронизация…");
     try {
       const reports = await syncNow();
       const failed = reports.filter((r) => r.error);
-      setStatus(
-        failed.length
-          ? `Ошибка: ${failed[0].project_id} — ${failed[0].error}`
-          : `Обновлено: ${reports.reduce((n, r) => n + r.updated, 0)}`,
-      );
+      const message = failed.length
+        ? `Ошибка: ${failed[0].project_id} — ${failed[0].error}`
+        : `Обновлено: ${reports.reduce((n, r) => n + r.updated, 0)}`;
+      setStatus(message);
+      notify(message);
       await load();
     } catch (e) {
       setStatus(String(e));
+      notify(String(e));
     } finally {
       setBusy(false);
     }
@@ -93,7 +100,7 @@ export default function App() {
   }, [rows]);
 
   return (
-    <div className={`app ${collapsed ? "collapsed" : ""}`}>
+    <div className={`app mode-${mode} ${collapsed ? "collapsed" : ""}`}>
       <aside className={`pane sidebar ${collapsed ? "is-collapsed" : ""}`}>
         <div className="side-top" data-tauri-drag-region>
           {!collapsed && (
@@ -252,8 +259,12 @@ export default function App() {
               />
             </>
           )}
-          {mode === "board" && <BoardView rows={rows} selected={selected} onSelect={setSelected} />}
-          {mode === "matrix" && <MatrixView rows={rows} selected={selected} onSelect={setSelected} />}
+          {mode === "board" && (
+            <BoardView rows={rows} selected={selected} onSelect={setSelected} projects={projectList} />
+          )}
+          {mode === "matrix" && (
+            <MatrixView rows={rows} selected={selected} onSelect={setSelected} projects={projectList} />
+          )}
         </div>
       </section>
 
@@ -268,12 +279,20 @@ export default function App() {
 
       {settingsOpen && (
         <SettingsSheet
+          onToast={notify}
           onSync={sync}
           onClose={() => {
             setSettingsOpen(false);
             sync();
           }}
         />
+      )}
+
+      {toast && (
+        <div className="toast" role="status">
+          <span className="toast-dot" aria-hidden="true" />
+          {toast}
+        </div>
       )}
     </div>
   );

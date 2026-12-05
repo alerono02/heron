@@ -68,9 +68,11 @@ const PERMS_DEFAULT: Perms = { readFiles: true, sendDiff: true, askBefore: true 
 export default function SettingsSheet({
   onClose,
   onSync,
+  onToast,
 }: {
   onClose: () => void;
   onSync?: () => void;
+  onToast?: (text: string) => void;
 }) {
   const [tab, setTab] = useState<Tab>("projects");
   const [settings, setSettings] = useState<Settings>({ projects: [] });
@@ -134,6 +136,7 @@ export default function SettingsSheet({
       localStorage.setItem("heron.notify", JSON.stringify(notify));
       setTokens({});
       setSaved(true);
+      onToast?.("Настройки сохранены");
     } catch (e) {
       setError(String(e));
     }
@@ -146,6 +149,7 @@ export default function SettingsSheet({
       if (tokens[p.id]) await setToken(p.id, tokens[p.id]);
       const msg = await testConnection(p.id);
       setCheck((c) => ({ ...c, [p.id]: msg }));
+      onToast?.(msg);
       setPresent((prev) => ({ ...prev, [p.id]: true }));
     } catch (e) {
       setCheck((c) => ({ ...c, [p.id]: String(e) }));
@@ -200,7 +204,10 @@ export default function SettingsSheet({
                           style={{ background: c }}
                           aria-label={`Цвет проекта ${p.name || p.id}: ${c}`}
                           aria-pressed={p.color === c}
-                          onClick={() => update(i, { color: c })}
+                          onClick={() => {
+                            update(i, { color: c });
+                            onToast?.(`Цвет ${p.name || p.id} → ${c}`);
+                          }}
                         />
                       ))}
                     </div>
