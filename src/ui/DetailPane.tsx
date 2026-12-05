@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
+import {
+  type TaskDetail,
+  type Transition,
+  getTask,
+  taskTransition,
+  taskTransitions,
+} from "../api";
 import Composer from "./Composer";
-import { type TaskDetail, type Transition, getTask, taskTransition, taskTransitions } from "../api";
+import { projectColor } from "./ListPane";
 
 const LABELS: Record<string, string> = {
   issuetype: "Тип",
@@ -10,6 +17,13 @@ const LABELS: Record<string, string> = {
   fixVersions: "Исправить в версиях",
   versions: "Затронуты версии",
   customfield_10020: "Sprint",
+  environment: "Окружение",
+  platform: "Platform",
+  status: "Статус",
+  resolution: "Решение",
+  reporter: "Автор",
+  assignee: "Исполнитель",
+  duedate: "Срок",
 };
 
 export function fieldsToRows(fields: [string, string][]) {
@@ -17,11 +31,14 @@ export function fieldsToRows(fields: [string, string][]) {
   return [fields.slice(0, half), fields.slice(half)];
 }
 
+const label = (k: string) => LABELS[k] ?? k.replace(/^customfield_\d+$/, "Поле Jira");
+
 export default function DetailPane({ taskId }: { taskId: string | null }) {
   const [detail, setDetail] = useState<TaskDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [transitions, setTransitions] = useState<Transition[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
 
   const reload = () => {
     if (!taskId) return;
@@ -35,113 +52,170 @@ export default function DetailPane({ taskId }: { taskId: string | null }) {
 
   useEffect(reload, [taskId]);
 
-  if (!taskId) return <div className="pane-body">Выбери задачу слева</div>;
+  if (!taskId) {
+    return (
+      <div className="empty" style={{ margin: "auto" }}>
+        <b>Выбери задачу</b>Слева список, справа будет она.
+      </div>
+    );
+  }
   if (error) return <div className="pane-body err">{error}</div>;
   if (!detail) return <div className="pane-body">Загрузка…</div>;
 
+  const row = detail.row;
+  const comments = detail.events.filter((e) => e.kind === "comment");
+  const links = detail.links;
   const [left, right] = fieldsToRows(detail.fields);
+  const long = detail.description.length > 300;
+  const shown = long && !expanded ? detail.description.slice(0, 300) : detail.description;
 
   return (
     <div className="detail">
-      <div className="detail-scroll">
+      <div className="d-head">
         <div className="crumb">
-          <span className="key">{detail.row.key}</span>
-          <span>·</span>
-          <span>{detail.row.project_id}</span>
+          <span className="k" style={{ color: projectColor(row.project_id) }}>
+            {row.key}
+          </span>
+          <span className="sep">·</span>
+          <span>{row.project_id}</span>
+          <span style={{ flex: 1 }} />
           <div className="status-wrap">
             <button
-              className={`status-btn cat-${detail.row.status_category}`}
+              className={`stbtn st-${row.status_category}`}
               onClick={() => setMenuOpen((v) => !v)}
             >
-              {detail.row.status}
+              <span className="dot" />
+              {row.status}
             </button>
             {menuOpen && (
-              <div className="status-menu">
-                {transitions.length === 0 && <div className="status-empty">Jira не предлагает переходов</div>}
+              <div className="menu">
+                {transitions.length === 0 && <div className="menu-empty">Jira не предлагает переходов</div>}
                 {transitions.map((t) => (
                   <button
                     key={t.id}
                     onClick={async () => {
                       setMenuOpen(false);
                       try {
-                        await taskTransition(detail.row.id, t.id);
+                        await taskTransition(row.id, t.id);
                         reload();
                       } catch (e) {
                         setError(String(e));
                       }
                     }}
                   >
-                    {t.name} <span className="status-to">{t.to_status}</span>
+                    {t.name}
+                    <span className="to">{t.to_status}</span>
                   </button>
                 ))}
               </div>
             )}
           </div>
         </div>
-        <h1>{detail.row.title}</h1>
+
+        <h1>{row.title}</h1>
+
+        <div className="meta-line">
+          <span>{row.is_mine ? "на мне" : "не на мне"}</span>
+          <span className="mdot">·</span>
+          <span>
+            {comments.length} {comments.length === 1 ? "комментарий" : "комментариев"}
+          </span>
+          {detail.epic_key && (
+            <>
+              <span className="mdot">·</span>
+              <span>эпик {detail.epic_key}</span>
+            </>
+          )}
+        </div>
 
         {detail.description && (
-          <div className="desc">
-            {detail.description.split("\n\n").map((p, i) => (
+          <div className={`desc ${long && !expanded ? "clamped" : ""}`}>
+            {shown.split("\n\n").map((p, i) => (
               <p key={i}>{p}</p>
             ))}
           </div>
         )}
-
-        {detail.epic_key && (
-          <div className="epic">
-            <span className="epic-label">Эпик</span>
-            <span className="key">{detail.epic_key}</span>
-            <span>{detail.epic_summary}</span>
-          </div>
+        {long && !expanded && (
+          <button className="more-btn" onClick={() => setExpanded(true)}>
+            Показать полностью
+          </button>
         )}
+      </div>
 
-        <div className="sections">
-          <div className="sections-main">
-            {detail.links.length > 0 && (
-              <div className="block">
-                <div className="block-head">Код по ключу</div>
-                {detail.links.map((l) => (
-                  <div className="link-row" key={`${l.kind}:${l.reference}`}>
-                    <span className="link-kind">{l.kind}</span>
-                    <span className="mono">{l.reference}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {detail.events.length > 0 && (
-              <div className="block">
-                <div className="block-head">Обсуждение</div>
-                {detail.events.map((e, i) => (
-                  <div className="event" key={i}>
-                    <span className="who">{e.author ?? "—"}</span>
-                    <span className="what">{e.to_value ?? e.from_value}</span>
-                  </div>
-                ))}
-              </div>
+      <div className="d-scroll">
+        <div className="d-main">
+          <div className="codewrap">
+            <div className="h">
+              <span>Код по ключу</span>
+              <span>ветка, коммиты, MR</span>
+            </div>
+            {links.length === 0 ? (
+              <div className="codewrap-empty">Веток и коммитов по ключу нет.</div>
+            ) : (
+              links.map((l) => (
+                <div className="link-row" key={`${l.kind}:${l.reference}`}>
+                  <span className="link-kind">{l.kind}</span>
+                  <span className="mono">{l.reference}</span>
+                  {l.title && <span className="link-title">{l.title}</span>}
+                </div>
+              ))
             )}
           </div>
 
+          <div className="tl">
+            <div className="h">Обсуждение</div>
+            {comments.length === 0 && <div className="codewrap-empty">Комментариев пока нет.</div>}
+            {comments.map((e, i) => (
+              <div className="ev" key={i}>
+                <div className="who">{(e.author ?? "—").split(" ")[0]}</div>
+                <div className="what">
+                  {e.to_value}
+                  <span className="when">{e.at.slice(0, 10)}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <Composer taskId={row.id} onSent={reload} />
+        </div>
+
+        <aside className="rail">
+          {detail.epic_key && (
+            <div className="epicrow">
+              <span className="el">Эпик</span>
+              <span className="k mono">{detail.epic_key}</span>
+              <span className="epic-sum">{detail.epic_summary}</span>
+            </div>
+          )}
           {detail.fields.length > 0 && (
-            <aside className="fields">
-              <div className="block-head">Поля Jira</div>
-              <div className="fields-cols">
+            <div className="jf-block">
+              <div className="jf-h">
+                Поля Jira<span>{detail.fields.length}</span>
+              </div>
+              <div className="jf">
                 {[left, right].map((col, ci) => (
-                  <div className="fields-col" key={ci}>
+                  <div className="jf-col" key={ci}>
                     {col.map(([k, v]) => (
-                      <div className="field" key={k}>
-                        <span className="field-label">{LABELS[k] ?? k}</span>
-                        <span className="field-value">{v}</span>
+                      <div className="jf-row" key={k}>
+                        <span className="jf-l">{label(k)}</span>
+                        <span className="jf-v" title={v}>
+                          {v}
+                        </span>
                       </div>
                     ))}
                   </div>
                 ))}
               </div>
-            </aside>
+            </div>
           )}
-          <Composer taskId={detail.row.id} onSent={reload} />
-        </div>
+        </aside>
+      </div>
+
+      <div className="ask-bar">
+        <div className="ask-q">Спросить по задаче</div>
+        <button className="ask-go" disabled title="Ассистент появится следующим шагом">
+          Спросить
+        </button>
       </div>
     </div>
   );

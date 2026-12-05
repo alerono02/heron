@@ -1,5 +1,100 @@
 import { invoke } from "@tauri-apps/api/core";
 
+/** В браузере (без Tauri) показываем витрину, чтобы можно было смотреть вёрстку. */
+const DEMO = typeof window !== "undefined" && !("__TAURI_INTERNALS__" in window);
+
+const demoRows: TaskRow[] = [
+  {
+    id: "abc:ABC-412",
+    key: "ABC-412",
+    project_id: "ABC",
+    title: "Починить ретрай в очереди",
+    status: "In Progress",
+    status_category: "progress",
+    updated: new Date().toISOString(),
+    has_branch: true,
+    mr_num: null,
+    mr_target: null,
+    is_mine: true,
+  },
+  {
+    id: "abc:ABC-390",
+    key: "ABC-390",
+    project_id: "ABC",
+    title: "Экспорт отчёта в CSV",
+    status: "In Progress",
+    status_category: "progress",
+    updated: new Date(Date.now() - 86400000).toISOString(),
+    has_branch: true,
+    mr_num: "!220",
+    mr_target: "develop",
+    is_mine: true,
+  },
+  {
+    id: "abc:ABC-401",
+    key: "ABC-401",
+    project_id: "ABC",
+    title: "Убрать N+1 в биллинге",
+    status: "To Do",
+    status_category: "todo",
+    updated: new Date(Date.now() - 3 * 86400000).toISOString(),
+    has_branch: false,
+    mr_num: null,
+    mr_target: null,
+    is_mine: true,
+  },
+  {
+    id: "plavno:PLAVNO-501",
+    key: "PLAVNO-501",
+    project_id: "PLAVNO",
+    title: "QR-меню: вход и просмотр",
+    status: "In Progress",
+    status_category: "progress",
+    updated: new Date(Date.now() - 2 * 3600000).toISOString(),
+    has_branch: true,
+    mr_num: "!231",
+    mr_target: "develop",
+    is_mine: true,
+  },
+];
+
+const demoDetail = (id: string): TaskDetail => ({
+  row: demoRows.find((r) => r.id === id) ?? demoRows[0],
+  description:
+    "В шапке страницы оплаты заказа из r_keeper и iikoCloud при любом количестве блюд используется одна форма слова — «блюд». При одном блюде получается «1 блюд», при двух — «2 блюд».\n\nШаги воспроизведения: открыть страницу оплаты, добавить одно блюдо, затем два, затем одиннадцать.",
+  epic_key: "ABC-100",
+  epic_summary: "Биллинг: новый шлюз",
+  fields: [
+    ["issuetype", "Ошибка"],
+    ["priority", "Medium"],
+    ["components", "payments, ui"],
+    ["labels", "i18n, plural"],
+    ["versions", "14.09"],
+    ["platform", "FE"],
+  ],
+  events: [
+    {
+      kind: "comment",
+      from_value: null,
+      to_value: "Логи приложила, на стейдже воспроизводится стабильно.",
+      author: "Марина Ковалёва",
+      at: "2026-12-04T12:00:00.000+0300",
+    },
+    {
+      kind: "comment",
+      from_value: null,
+      to_value: "Похоже на гонку в воркере. Ретрай срабатывает только на первом сообщении пачки.",
+      author: "Ты",
+      at: "2026-12-05T10:00:00.000+0300",
+    },
+  ],
+  links: [
+    { kind: "branch", reference: "feature/ABC-412-retries", title: null },
+    { kind: "commit", reference: "fix: retry every message in batch", title: "2д" },
+    { kind: "mr", reference: "!220 → develop", title: null },
+  ],
+});
+
 export type AuthMode = "cloud" | "dc";
 
 export interface RepoConfig {
@@ -72,10 +167,15 @@ export interface TaskDetail {
 }
 
 export const listTasks = (filter: TaskFilter) =>
-  invoke<TaskRow[]>("tasks_list", { filter });
-export const syncNow = () => invoke<SyncReport[]>("sync_now");
+  DEMO
+    ? Promise.resolve(demoRows.filter((r) => !filter.mine_only || r.is_mine))
+    : invoke<TaskRow[]>("tasks_list", { filter });
+export const syncNow = () =>
+  DEMO
+    ? Promise.resolve([{ project_id: "ABC", fetched: 4, updated: 4, error: null }])
+    : invoke<SyncReport[]>("sync_now");
 export const getTask = (taskId: string) =>
-  invoke<TaskDetail | null>("task_get", { taskId });
+  DEMO ? Promise.resolve(demoDetail(taskId)) : invoke<TaskDetail | null>("task_get", { taskId });
 
 export interface Transition {
   id: string;
@@ -84,13 +184,18 @@ export interface Transition {
 }
 
 export const taskTransitions = (taskId: string) =>
-  invoke<Transition[]>("task_transitions", { taskId });
+  DEMO
+    ? Promise.resolve([
+        { id: "31", name: "В работу", to_status: "In Progress" },
+        { id: "41", name: "Готово", to_status: "Done" },
+      ])
+    : invoke<Transition[]>("task_transitions", { taskId });
 export const taskTransition = (taskId: string, transitionId: string) =>
   invoke<void>("task_transition", { taskId, transitionId });
 
 export const getDraft = (taskId: string) =>
-  invoke<string | null>("comment_draft_get", { taskId });
+  DEMO ? Promise.resolve("") : invoke<string | null>("comment_draft_get", { taskId });
 export const saveDraft = (taskId: string, text: string) =>
-  invoke<void>("comment_draft_save", { taskId, text });
+  DEMO ? Promise.resolve() : invoke<void>("comment_draft_save", { taskId, text });
 export const sendComment = (taskId: string, text: string) =>
   invoke<void>("comment_send", { taskId, text });

@@ -6,6 +6,7 @@ import Mark from "./ui/Mark";
 import SettingsSheet from "./ui/SettingsSheet";
 import "./ui/styles/tokens.css";
 import "./ui/styles/shell.css";
+import "./ui/styles/panes.css";
 
 const PanelIcon = ({ side = "left" }: { side?: "left" | "right" }) => (
   <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -37,6 +38,7 @@ export default function App() {
     });
     setRows(list);
     setStatus(`${list.length} задач`);
+    setSelected((cur) => cur ?? list[0]?.id ?? null);
   }, [onlyMine, project]);
 
   const sync = useCallback(async () => {

@@ -6,6 +6,14 @@ export function formatMeta(row: TaskRow): string {
   return row.status.trim() || "без статуса";
 }
 
+const COLORS = ["#6fc2bd", "#c39bf0", "#8fa3b8", "#d7b06a", "#9fb4d8"];
+
+export function projectColor(id: string) {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+  return COLORS[h % COLORS.length];
+}
+
 function group(rows: TaskRow[]) {
   const map = new Map<string, TaskRow[]>();
   for (const r of rows) {
@@ -14,6 +22,15 @@ function group(rows: TaskRow[]) {
     map.set(r.project_id, list);
   }
   return [...map.entries()];
+}
+
+function age(updated: string): string {
+  const t = Date.parse(updated.replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
+  if (Number.isNaN(t)) return "";
+  const days = Math.floor((Date.now() - t) / 86_400_000);
+  if (days <= 0) return "сегодня";
+  if (days === 1) return "1д";
+  return `${days}д`;
 }
 
 export default function ListPane({
@@ -26,13 +43,22 @@ export default function ListPane({
   onSelect: (id: string) => void;
 }) {
   if (!rows.length) {
-    return <div className="pane-body">Пока пусто. Добавь проект в настройках и нажми «Синхронизировать».</div>;
+    return (
+      <div className="empty">
+        <b>Здесь пусто</b>
+        Добавь проект в настройках и нажми «Синхронизировать».
+      </div>
+    );
   }
+
   return (
     <div className="list-body">
       {group(rows).map(([project, items]) => (
         <div key={project}>
-          <div className="group-head">{project}</div>
+          <div className="grp">
+            <span>{project}</span>
+            <span className="count">{items.length}</span>
+          </div>
           {items.map((row) => (
             <button
               key={row.id}
@@ -40,13 +66,21 @@ export default function ListPane({
               onClick={() => onSelect(row.id)}
             >
               <span className="row-top">
-                <span className="key">{row.key}</span>
-                <span className="title">{row.title}</span>
+                <span className="k" style={{ color: projectColor(row.project_id) }}>
+                  {row.key}
+                </span>
+                <span className="ti">{row.title}</span>
               </span>
               <span className="row-meta">
-                <span className={`cat cat-${row.status_category}`}>{row.status}</span>
-                <span>{formatMeta(row)}</span>
+                <span className={`st st-${row.status_category}`}>{row.status}</span>
+                {row.mr_num && (
+                  <span className="branch">
+                    {row.mr_num} → {row.mr_target}
+                  </span>
+                )}
+                {row.mr_num && <span className="revtag">можно ревьюить</span>}
               </span>
+              <span className="ago">{age(row.updated)}</span>
             </button>
           ))}
         </div>
