@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { type BoardInfo, type DigestItem, type ProjectConfig, type TaskRow, boardsGet, getDigest, getSettings, listTasks, reviewTasks, syncNow } from "./api";
+import { type DigestItem, type ProjectConfig, type TaskRow, getDigest, getSettings, listTasks, reviewTasks, syncNow } from "./api";
 import DetailPane from "./ui/DetailPane";
 import Digest from "./ui/Digest";
 import { BoardView, MatrixView } from "./ui/views";
@@ -25,7 +25,6 @@ export default function App() {
   const [rows, setRows] = useState<TaskRow[]>([]);
   const [digest, setDigest] = useState<DigestItem[]>([]);
   const [mode, setMode] = useState<"list" | "board" | "matrix">("list");
-  const [boards, setBoards] = useState<BoardInfo[]>([]);
   const [board, setBoard] = useState<string | null>(null);
   const [review, setReview] = useState<TaskRow[]>([]);
   const [showReview, setShowReview] = useState(false);
@@ -57,9 +56,7 @@ export default function App() {
     getSettings()
       .then((s) => {
         setProjectMeta(Object.fromEntries(s.projects.map((p) => [p.id, p])));
-        return Promise.all(s.projects.map((p) => boardsGet(p.id, onlyMine).catch(() => [])));
       })
-      .then((all) => setBoards(all.flat()))
       .catch(() => {});
     setSelected((cur) => cur ?? list[0]?.id ?? null);
     // base URL проектов для ссылок «Открыть в Jira»
@@ -193,77 +190,41 @@ export default function App() {
               <span>Все</span>
               <span className="count">{allRows.length}</span>
             </button>
-            {tree.map((node) => {
-              const single = node.subs.length === 1 && node.subs[0][0] === node.id;
-              const boardDot = (id: string) =>
-                boards.find((b) => b.id === id)?.color ?? "var(--t4)";
-              const renderBoard = (b: BoardInfo, cls: string) => (
+            {tree.map((node) => (
+              <div key={node.id}>
                 <button
-                  key={b.id}
-                  className={`nav-item ${cls} ${board === b.id ? "on" : ""}`}
+                  className={`nav-item ${project === node.id && !jira ? "on" : ""}`}
                   onClick={() => {
                     setProject(node.id);
-                    setJira(single ? null : (b.jira_project ?? node.id));
-                    setBoard(b.id);
+                    setJira(null);
+                    setBoard(null);
                     setShowReview(false);
                   }}
                 >
-                  <span className="dot" style={{ background: boardDot(b.id) }} />
-                  <span>{b.name}</span>
-                  <span className="count">{b.count}</span>
+                  <span className="dot" style={{ background: projectColor(node.id, projectList) }} />
+                  <span>{projectMeta[node.id]?.name ?? node.id}</span>
+                  <span className="count">{node.count}</span>
                 </button>
-              );
-              return (
-                <div key={node.id}>
-                  <button
-                    className={`nav-item ${project === node.id && !jira && !board ? "on" : ""}`}
-                    onClick={() => {
-                      setProject(node.id);
-                      setJira(null);
-                      setBoard(null);
-                      setShowReview(false);
-                    }}
-                  >
-                    <span className="dot" style={{ background: projectColor(node.id, projectList) }} />
-                    <span>{projectMeta[node.id]?.name ?? node.id}</span>
-                    <span className="count">{node.count}</span>
-                  </button>
-
-                  {single
-                    ? boards
-                        .filter((b) => (b.jira_project ?? b.id.split("-")[0]) === node.id)
-                        .map((b) => renderBoard(b, "sub"))
-                    : [
-                        // основной проект зонтика — без строки-дубля, сразу доски
-                        ...boards
-                          .filter((b) => (b.jira_project ?? b.id.split("-")[0]) === node.id)
-                          .map((b) => renderBoard(b, "sub")),
-                        ...node.subs
-                          .filter(([jp]) => jp !== node.id)
-                          .map(([jp, count]) => (
-                            <div key={jp}>
-                              <button
-                                className={`nav-item sub ${jira === jp && !board ? "on" : ""}`}
-                                onClick={() => {
-                                  setProject(node.id);
-                                  setJira(jp);
-                                  setBoard(null);
-                                  setShowReview(false);
-                                }}
-                              >
-                                <span className="dot" style={{ background: projectColor(jp) }} />
-                                <span>{jp}</span>
-                                <span className="count">{count}</span>
-                              </button>
-                              {boards
-                                .filter((b) => (b.jira_project ?? b.id.split("-")[0]) === jp)
-                                .map((b) => renderBoard(b, "sub2"))}
-                            </div>
-                          )),
-                      ]}
-                </div>
-              );
-            })}
+                {node.subs
+                  .filter(([jp]) => jp !== node.id)
+                  .map(([jp, count]) => (
+                    <button
+                      key={jp}
+                      className={`nav-item sub ${jira === jp ? "on" : ""}`}
+                      onClick={() => {
+                        setProject(node.id);
+                        setJira(jp);
+                        setBoard(null);
+                        setShowReview(false);
+                      }}
+                    >
+                      <span className="dot" style={{ background: projectColor(jp) }} />
+                      <span>{jp}</span>
+                      <span className="count">{count}</span>
+                    </button>
+                  ))}
+              </div>
+            ))}
             {review.length > 0 && (
               <button
                 className={`nav-item ${showReview ? "on" : ""}`}
@@ -328,13 +289,7 @@ export default function App() {
             <BoardView rows={rows} selected={selected} onSelect={setSelected} projects={projectList} />
           )}
           {mode === "matrix" && (
-            <MatrixView
-              rows={rows}
-              selected={selected}
-              onSelect={setSelected}
-              projects={projectList}
-              boards={boards}
-            />
+            <MatrixView rows={rows} selected={selected} onSelect={setSelected} projects={projectList} />
           )}
         </div>
       </section>

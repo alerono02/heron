@@ -3,7 +3,6 @@ import {
   type AuthMode,
   type ProjectConfig,
   type Settings,
-  boardsDiscover,
   clearToken,
   getSettings,
   saveSettings,
@@ -143,42 +142,6 @@ export default function SettingsSheet({
     }
   };
 
-  const discover = async (i: number, p: ProjectConfig) => {
-    if (!p.id) {
-      onToast?.("Сначала задай ID проекта");
-      return;
-    }
-    setCheck((c) => ({ ...c, [p.id]: "Ищу доски…" }));
-    try {
-      await saveSettings(settings);
-      const found = await boardsDiscover(p.id);
-      const slug = (s: string) =>
-        s
-          .toLowerCase()
-          .replace(/[^a-zа-я0-9]+/gi, "-")
-          .replace(/^-|-$/g, "");
-      const next = found.map((b, k) => {
-        const id = `${p.id}-${slug(b.name) || b.id}`;
-        const prev = p.boards.find((x) => x.jira_board_id === b.id || x.id === id);
-        return {
-          id: prev?.id ?? id,
-          name: b.name,
-          jql: b.jql || prev?.jql || p.jql,
-          color: prev?.color ?? COLORS[(p.boards.length + k) % COLORS.length],
-          jira_board_id: b.id,
-        };
-      });
-      update(i, { boards: next });
-      setCheck((c) => ({ ...c, [p.id]: "" }));
-      onToast?.(
-        next.length ? `Доски: ${next.map((b) => b.name).join(" · ")}` : "В Jira не нашлось досок",
-      );
-    } catch (e) {
-      setCheck((c) => ({ ...c, [p.id]: String(e) }));
-      onToast?.(String(e));
-    }
-  };
-
   const verify = async (p: ProjectConfig) => {
     setCheck((c) => ({ ...c, [p.id]: "Проверяю…" }));
     try {
@@ -262,12 +225,6 @@ export default function SettingsSheet({
                     </div>
                     <div className="meta">
                       <span>
-                        <span className="k">Доски</span>{" "}
-                        {p.boards.length
-                          ? p.boards.map((b) => b.name || "без имени").join(" · ")
-                          : "нет"}
-                      </span>
-                      <span>
                         <span className="k">Токен</span>{" "}
                         {present[p.id] ? <span className="ok">есть</span> : "нет"}
                       </span>
@@ -283,9 +240,6 @@ export default function SettingsSheet({
                       </button>
                       <button className="btn" onClick={() => verify(p)}>
                         Проверить подключение
-                      </button>
-                      <button className="btn" onClick={() => discover(i, p)}>
-                        Подтянуть доски
                       </button>
                     </div>
 
@@ -373,76 +327,6 @@ export default function SettingsSheet({
                           />
                         </div>
 
-                        <div className="set-h sub">Доски</div>
-                        {p.boards.map((b, bi) => (
-                          <div className="board-row" key={b.id || bi}>
-                            <input
-                              aria-label="Название доски"
-                              value={b.name}
-                              placeholder="Название"
-                              onChange={(e) =>
-                                update(i, {
-                                  boards: p.boards.map((x, k) =>
-                                    k === bi ? { ...x, name: e.target.value } : x,
-                                  ),
-                                })
-                              }
-                            />
-                            <select
-                              aria-label="Цвет доски"
-                              value={b.color ?? ""}
-                              onChange={(e) =>
-                                update(i, {
-                                  boards: p.boards.map((x, k) =>
-                                    k === bi ? { ...x, color: e.target.value || null } : x,
-                                  ),
-                                })
-                              }
-                              style={b.color ? { color: b.color } : undefined}
-                            >
-                              <option value="">цвет</option>
-                              {COLORS.map((c) => (
-                                <option key={c} value={c}>
-                                  {c}
-                                </option>
-                              ))}
-                            </select>
-                            <input
-                              aria-label="JQL доски"
-                              value={b.jql}
-                              placeholder="project = PLAVNO AND board = 42"
-                              spellCheck={false}
-                              onChange={(e) =>
-                                update(i, {
-                                  boards: p.boards.map((x, k) =>
-                                    k === bi ? { ...x, jql: e.target.value } : x,
-                                  ),
-                                })
-                              }
-                            />
-                            <button
-                              className="btn ghost"
-                              aria-label={`Удалить доску ${b.name || bi + 1}`}
-                              onClick={() => update(i, { boards: p.boards.filter((_, k) => k !== bi) })}
-                            >
-                              ✕
-                            </button>
-                          </div>
-                        ))}
-                        <button
-                          className="addbtn"
-                          onClick={() =>
-                            update(i, {
-                              boards: [
-                                ...p.boards,
-                                { id: `${p.id}-${p.boards.length + 1}`, name: "", jql: p.jql, color: null },
-                              ],
-                            })
-                          }
-                        >
-                          Добавить доску
-                        </button>
-
                         {present[p.id] && (
                           <button
                             className="btn ghost danger"
@@ -493,8 +377,8 @@ export default function SettingsSheet({
                 </div>
 
                 <div className="set-note">
-                  Цвет проекта красит ключ задачи в списке, дайджесте и шапке. Доски подтягиваются из
-                  Jira: у каждой свой JQL.
+                  Цвет проекта красит ключ задачи в списке, дайджесте и шапке. Задачи приходят из Jira
+                  по JQL подключения; подпроекты (PLAVNO, OIL, PH) приложение находит само.
                 </div>
               </>
             )}

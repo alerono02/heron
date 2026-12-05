@@ -175,7 +175,7 @@ export function MatrixView({
   };
   return (
     <div className="mtable">
-      <div className="mh">Доска</div>
+      <div className="mh">Проект</div>
       {STATUSES.map((s) => (
         <div className="mh" key={s.key}>
           <span>{s.name}</span>
@@ -187,7 +187,7 @@ export function MatrixView({
           <div className="mrh">
             <span className="dot" style={{ background: projectColor(r.project, projects) }} />
             <span className="mrh-text">
-              <span className="p">{r.project}</span>
+              {r.name !== r.project && <span className="p">{r.project}</span>}
               <span className="mrh-name">{r.name}</span>
             </span>
             <span className="count">
