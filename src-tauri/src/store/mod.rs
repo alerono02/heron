@@ -286,6 +286,35 @@ impl Store {
         }))
     }
 
+    pub fn set_task_boards(&self, task_id: &str, board_ids: &[String]) -> Result<()> {
+        self.conn
+            .execute("DELETE FROM task_board WHERE task_id = ?1", params![task_id])?;
+        for board in board_ids {
+            self.conn.execute(
+                "INSERT OR REPLACE INTO task_board (task_id, board_id) VALUES (?1, ?2)",
+                params![task_id, board],
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Сколько задач в каждой доске. Считается по снимку, чтобы сайдбар
+    /// не ходил в Jira на каждую отрисовку.
+    pub fn board_counts(&self, mine_only: bool) -> Result<Vec<(String, usize)>> {
+        let sql = if mine_only {
+            "SELECT tb.board_id, COUNT(*) FROM task_board tb
+             JOIN task t ON t.id = tb.task_id
+             WHERE t.is_mine = 1 GROUP BY tb.board_id"
+        } else {
+            "SELECT board_id, COUNT(*) FROM task_board GROUP BY board_id"
+        };
+        let mut stmt = self.conn.prepare(sql)?;
+        let rows = stmt
+            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)? as usize)))?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+
     pub fn replace_links(&self, task_id: &str, links: &[LinkRow]) -> Result<()> {
         self.conn
             .execute("DELETE FROM link WHERE task_id = ?1", params![task_id])?;

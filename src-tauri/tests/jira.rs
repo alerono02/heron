@@ -11,6 +11,7 @@ fn cfg(auth: AuthMode, email: Option<&str>) -> ProjectConfig {
         jql: "project = ABC".into(),
         repos: Vec::new(),
         mr_base_url: None,
+        boards: Vec::new(),
     }
 }
 

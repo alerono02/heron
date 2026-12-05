@@ -21,6 +21,26 @@ fn default_integration_branch() -> String {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BoardConfig {
+    pub id: String,
+    pub name: String,
+    pub jql: String,
+}
+
+/// Доски проекта. Проект без настроенных досок живёт в одной синтетической —
+/// иначе сайдбар и матрица остались бы без строк.
+pub fn effective_boards(project: &ProjectConfig) -> Vec<BoardConfig> {
+    if project.boards.is_empty() {
+        return vec![BoardConfig {
+            id: format!("{}-all", project.id),
+            name: "Всё".to_string(),
+            jql: project.jql.clone(),
+        }];
+    }
+    project.boards.clone()
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ProjectConfig {
     pub id: String,
     pub name: String,
@@ -34,6 +54,8 @@ pub struct ProjectConfig {
     /// База GitLab для поиска MR, например https://git.company.dev
     #[serde(default)]
     pub mr_base_url: Option<String>,
+    #[serde(default)]
+    pub boards: Vec<BoardConfig>,
 }
 
 #[derive(Debug, thiserror::Error)]

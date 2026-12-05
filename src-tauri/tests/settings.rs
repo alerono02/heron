@@ -10,6 +10,7 @@ fn valid_cloud() -> ProjectConfig {
         jql: "project = ABC".into(),
         repos: Vec::new(),
         mr_base_url: None,
+        boards: Vec::new(),
     }
 }
 

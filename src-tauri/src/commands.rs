@@ -73,6 +73,7 @@ fn open_store() -> Result<Store, String> {
 pub async fn sync_now() -> Result<Vec<SyncReport>, String> {
     let settings = Settings::load().map_err(err)?;
     let mut jobs = Vec::new();
+    let mut board_map: Vec<(String, Vec<(String, String)>)> = Vec::new();
     for project in &settings.projects {
         let token = match secrets::load_token(&project.id) {
             Ok(t) => t,
@@ -91,6 +92,15 @@ pub async fn sync_now() -> Result<Vec<SyncReport>, String> {
             .search(&project.jql, ISSUE_FIELDS)
             .await
             .map_err(|e| e.to_string());
+        let mut per_board: Vec<(String, String)> = Vec::new();
+        for board in crate::settings::effective_boards(project) {
+            if let Ok(issues) = client.search(&board.jql, &["summary"]).await {
+                for issue in issues {
+                    per_board.push((board.id.clone(), issue.key));
+                }
+            }
+        }
+        board_map.push((project.id.clone(), per_board));
         jobs.push(Job {
             project_id: project.id.clone(),
             me,
@@ -101,6 +111,23 @@ pub async fn sync_now() -> Result<Vec<SyncReport>, String> {
         let store = open_store()?;
         sync_many(&store, jobs)
     };
+
+    // доски: одна задача может быть в нескольких, поэтому сначала собираем
+    {
+        let store = open_store()?;
+        for (project_id, pairs) in &board_map {
+            let mut by_task: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+            for (board_id, key) in pairs {
+                by_task
+                    .entry(format!("{project_id}:{key}"))
+                    .or_default()
+                    .push(board_id.clone());
+            }
+            for (task_id, boards) in by_task {
+                let _ = store.set_task_boards(&task_id, &boards);
+            }
+        }
+    }
 
     // связи с кодом: сначала сеть и git без базы, потом запись
     for project in &settings.projects {
@@ -205,4 +232,30 @@ pub fn digest_get(mine_only: bool) -> Result<Vec<crate::digest::DigestItem>, Str
         &crate::digest::now_iso(),
     )
     .map_err(err)
+}
+
+#[derive(serde::Serialize)]
+pub struct BoardInfo {
+    pub id: String,
+    pub name: String,
+    pub count: usize,
+}
+
+#[tauri::command]
+pub fn boards_get(project_id: String, mine_only: bool) -> Result<Vec<BoardInfo>, String> {
+    let settings = Settings::load().map_err(err)?;
+    let project = settings
+        .projects
+        .iter()
+        .find(|p| p.id == project_id)
+        .ok_or_else(|| format!("Проект [{project_id}] не найден"))?;
+    let counts = open_store()?.board_counts(mine_only).map_err(err)?;
+    Ok(crate::settings::effective_boards(project)
+        .into_iter()
+        .map(|b| BoardInfo {
+            count: counts.iter().find(|(id, _)| id == &b.id).map(|(_, c)| *c).unwrap_or(0),
+            id: b.id,
+            name: b.name,
+        })
+        .collect())
 }
