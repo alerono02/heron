@@ -1,4 +1,4 @@
-use heron_lib::jira::JiraIssue;
+use heron_lib::jira::{Block, JiraIssue, Span};
 use heron_lib::store::{Store, TaskFilter};
 use std::collections::BTreeMap;
 
@@ -10,6 +10,7 @@ fn issue(key: &str, status: &str, category: &str) -> JiraIssue {
         status: status.into(),
         status_category: category.into(),
         description: String::new(),
+        description_blocks: Vec::new(),
         updated: "2026-12-05T10:00:00.000+0300".into(),
         assignee: Some("Александр Рыбаков".into()),
         reporter: None,
@@ -159,6 +160,73 @@ fn boards_of_missing_tasks_are_cleared() {
     let two = rows.iter().find(|r| r.key == "PLAVNO-2").unwrap();
     assert_eq!(one.boards, vec!["plavno-dev".to_string()]);
     assert!(two.boards.is_empty());
+}
+
+#[test]
+fn description_blocks_survive_store_roundtrip() {
+    let s = Store::open_in_memory().unwrap();
+    let mut task = issue("ABC-9", "In Progress", "progress");
+    task.description = "Контекст\n\nТекст".into();
+    task.description_blocks = vec![
+        Block::Heading {
+            level: 3,
+            spans: vec![Span {
+                text: "Контекст".into(),
+                marks: Vec::new(),
+                href: None,
+            }],
+        },
+        Block::Paragraph {
+            spans: vec![Span {
+                text: "Текст".into(),
+                marks: vec!["strong".into()],
+                href: None,
+            }],
+        },
+        Block::List {
+            ordered: true,
+            items: vec![
+                heron_lib::jira::ListItem {
+                    blocks: vec![Block::Paragraph {
+                        spans: vec![Span {
+                            text: "шаг".into(),
+                            marks: Vec::new(),
+                            href: None,
+                        }],
+                    }],
+                },
+            ],
+        },
+    ];
+    s.upsert_task("abc", &task, true).unwrap();
+
+    let detail = s.get_task("abc:ABC-9").unwrap().unwrap();
+    assert_eq!(detail.description, "Контекст\n\nТекст");
+    assert_eq!(detail.description_blocks.len(), 3);
+    assert!(matches!(
+        detail.description_blocks[0],
+        Block::Heading { level: 3, .. }
+    ));
+    assert!(matches!(
+        detail.description_blocks[2],
+        Block::List { ordered: true, .. }
+    ));
+}
+
+#[test]
+fn old_plain_description_is_split_into_blocks_on_read() {
+    let s = Store::open_in_memory().unwrap();
+    let mut task = issue("ABC-10", "To Do", "todo");
+    task.description = "Первый абзац.\n\nВторой абзац.".into();
+    task.description_blocks = Vec::new();
+    s.upsert_task("abc", &task, true).unwrap();
+
+    let detail = s.get_task("abc:ABC-10").unwrap().unwrap();
+    assert_eq!(detail.description_blocks.len(), 2);
+    assert!(matches!(
+        detail.description_blocks[0],
+        Block::Paragraph { .. }
+    ));
 }
 
 #[test]

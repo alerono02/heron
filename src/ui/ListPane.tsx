@@ -65,17 +65,41 @@ export default function ListPane({
   selected,
   onSelect,
   projects = [],
+  query = null,
+  loading = false,
+  error = null,
 }: {
   rows: TaskRow[];
   selected: string | null;
   onSelect: (id: string) => void;
   projects?: ProjectLike[];
+  query?: string | null;
+  loading?: boolean;
+  error?: string | null;
 }) {
+  if (error) {
+    return (
+      <div className="empty empty-error" role="alert">
+        <b>Не удалось загрузить задачи</b>
+        {error}
+      </div>
+    );
+  }
+  if (loading && !rows.length) {
+    return (
+      <div className="empty empty-loading" aria-live="polite">
+        <b>Загрузка…</b>
+        Запрашиваю задачи из снимка.
+      </div>
+    );
+  }
   if (!rows.length) {
     return (
       <div className="empty">
-        <b>Здесь пусто</b>
-        Добавь проект в настройках и нажми «Синхронизировать».
+        <b>{query ? "Ничего не нашлось" : "Здесь пусто"}</b>
+        {query
+          ? "Попробуй другой запрос или сбрось поиск."
+          : "На этой доске нет задач, назначенных на тебе."}
       </div>
     );
   }

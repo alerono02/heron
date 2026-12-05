@@ -2,7 +2,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use crate::jira::JiraIssue;
+use crate::jira::{Block, JiraIssue};
 
 const MIGRATION: &str = include_str!("migrations/001_init.sql");
 
@@ -81,6 +81,8 @@ pub struct LinkRow {
 pub struct TaskDetail {
     pub row: TaskRow,
     pub description: String,
+    /// Безопасные блоки описания: заголовки, списки, код, inline-разметка.
+    pub description_blocks: Vec<Block>,
     pub epic_key: Option<String>,
     pub epic_summary: Option<String>,
     /// id поля, подпись, значение.
@@ -114,6 +116,16 @@ impl Store {
         if has_project == 0 {
             conn.execute_batch("ALTER TABLE task ADD COLUMN jira_project TEXT NOT NULL DEFAULT ''")?;
         }
+        let has_description_blocks: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('task') WHERE name = 'description_blocks'",
+            [],
+            |r| r.get(0),
+        )?;
+        if has_description_blocks == 0 {
+            conn.execute_batch(
+                "ALTER TABLE task ADD COLUMN description_blocks TEXT NOT NULL DEFAULT '[]'",
+            )?;
+        }
         Ok(Store { conn })
     }
 
@@ -136,14 +148,17 @@ impl Store {
             "n": issue.field_names,
         }))
         .unwrap_or_else(|_| "{\"f\":{},\"n\":{}}".into());
+        let blocks_json =
+            serde_json::to_string(&issue.description_blocks).unwrap_or_else(|_| "[]".into());
         self.conn.execute(
             "INSERT INTO task (id, project_id, jira_key, summary, status, status_category,
-                               description, assignee, reporter, updated_at, epic_key, epic_summary,
-                               is_mine, fields_json, due_at, jira_project)
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16)
+                               description, description_blocks, assignee, reporter, updated_at,
+                               epic_key, epic_summary, is_mine, fields_json, due_at, jira_project)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17)
              ON CONFLICT(id) DO UPDATE SET
                summary=excluded.summary, status=excluded.status,
                status_category=excluded.status_category, description=excluded.description,
+               description_blocks=excluded.description_blocks,
                assignee=excluded.assignee, reporter=excluded.reporter,
                updated_at=excluded.updated_at, epic_key=excluded.epic_key,
                epic_summary=excluded.epic_summary, is_mine=excluded.is_mine,
@@ -157,6 +172,7 @@ impl Store {
                 issue.status,
                 issue.status_category,
                 issue.description,
+                blocks_json,
                 issue.assignee,
                 issue.reporter,
                 issue.updated,
@@ -319,11 +335,18 @@ impl Store {
             .optional()?;
         let Some(row) = row else { return Ok(None) };
 
-        let description: String = self.conn.query_row(
-            "SELECT description FROM task WHERE id = ?1",
+        let (description, blocks_json): (String, String) = self.conn.query_row(
+            "SELECT description, description_blocks FROM task WHERE id = ?1",
             params![task_id],
-            |r| r.get(0),
+            |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
+        let mut description_blocks: Vec<Block> =
+            serde_json::from_str(&blocks_json).unwrap_or_default();
+        // Записи, сохранённые до появления колонки, ещё не знают блоков:
+        // показываем их абзацами, но не теряем текст.
+        if description_blocks.is_empty() && !description.trim().is_empty() {
+            description_blocks = crate::jira::blocks_from_plain(&description);
+        }
         let (epic_key, epic_summary): (Option<String>, Option<String>) = self.conn.query_row(
             "SELECT epic_key, epic_summary FROM task WHERE id = ?1",
             params![task_id],
@@ -368,6 +391,7 @@ impl Store {
         Ok(Some(TaskDetail {
             row,
             description,
+            description_blocks,
             epic_key,
             epic_summary,
             fields: fields

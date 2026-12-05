@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type DigestItem, type ProjectConfig, type TaskRow, getDigest, getSettings, listTasks, reviewTasks, syncNow } from "./api";
 import DetailPane from "./ui/DetailPane";
 import Digest from "./ui/Digest";
 import { BoardView, MatrixView } from "./ui/views";
 import ListPane, { jiraColor, jiraLabel, projectColor } from "./ui/ListPane";
+import ListHeader, { countLabel } from "./ui/ListHeader";
 import Mark from "./ui/Mark";
 import SettingsSheet from "./ui/SettingsSheet";
 import "./ui/styles/tokens.css";
@@ -40,28 +41,60 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   /// Все задачи без фильтров по проекту/доске — для стабильного сайдбара.
   const [allRows, setAllRows] = useState<TaskRow[]>([]);
+  const [query, setQuery] = useState("");
+  const [appliedQuery, setAppliedQuery] = useState("");
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const loadSeq = useRef(0);
 
   const load = useCallback(async () => {
-    const [list, everything] = await Promise.all([
-      listTasks({ mine_only: onlyMine, project, jira_project: jira, board, query: null }),
-      // сайдбар не должен зависеть от выбранной доски: счётчики и дерево
-      // строятся по полному набору
-      listTasks({ mine_only: onlyMine, project: null, jira_project: null, board: null, query: null }),
-    ]);
-    setRows(list);
-    setAllRows(everything);
-    setStatus(`${list.length} задач`);
-    getDigest(onlyMine).then(setDigest).catch(() => setDigest([]));
-    reviewTasks().then(setReview).catch(() => setReview([]));
-    getSettings()
-      .then((s) => {
-        setProjectMeta(Object.fromEntries(s.projects.map((p) => [p.id, p])));
-      })
-      .catch(() => {});
-    setSelected((cur) => cur ?? list[0]?.id ?? null);
-    // base URL проектов для ссылок «Открыть в Jira»
-    list.forEach((r) => { if (r.project_id) (window as any).__heronProjects = (window as any).__heronProjects || {}; });
-  }, [onlyMine, project, jira, board]);
+    const seq = ++loadSeq.current;
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const [list, everything] = await Promise.all([
+        listTasks({
+          mine_only: onlyMine,
+          project,
+          jira_project: jira,
+          board,
+          query: appliedQuery || null,
+        }),
+        // сайдбар не должен зависеть от выбранной доски: счётчики и дерево
+        // строятся по полному набору
+        listTasks({ mine_only: onlyMine, project: null, jira_project: null, board: null, query: null }),
+      ]);
+      // ответ на устаревший запрос не должен перетирать свежий
+      if (seq !== loadSeq.current) return;
+      setRows(list);
+      setAllRows(everything);
+      setStatus(countLabel(list.length));
+      setUpdatedAt(new Date());
+      getDigest(onlyMine).then(setDigest).catch(() => setDigest([]));
+      reviewTasks().then(setReview).catch(() => setReview([]));
+      getSettings()
+        .then((s) => {
+          setProjectMeta(Object.fromEntries(s.projects.map((p) => [p.id, p])));
+        })
+        .catch(() => {});
+      setSelected((cur) => cur ?? list[0]?.id ?? null);
+    } catch (e) {
+      if (seq === loadSeq.current) {
+        setLoadError(String(e));
+        setStatus(String(e));
+      }
+    } finally {
+      if (seq === loadSeq.current) setLoading(false);
+    }
+  }, [onlyMine, project, jira, board, appliedQuery]);
+
+  // Поиск не должен дёргать SQLite на каждую букву.
+  useEffect(() => {
+    const t = window.setTimeout(() => setAppliedQuery(query.trim()), 120);
+    return () => window.clearTimeout(t);
+  }, [query]);
 
   const notify = useCallback((text: string) => {
     setToast(text);
@@ -92,6 +125,35 @@ export default function App() {
     load().catch((e) => setStatus(String(e)));
   }, [load]);
 
+  // ⌘K — фокус поиска, Esc — сброс запроса. Пока настройки открыты, Esc
+  // закрывает их первыми, как в прототипе.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchRef.current?.focus();
+        searchRef.current?.select();
+        return;
+      }
+      if (e.key !== "Escape") return;
+      if (settingsOpen) {
+        setSettingsOpen(false);
+        return;
+      }
+      if (query) {
+        e.preventDefault();
+        setQuery("");
+        setAppliedQuery("");
+        searchRef.current?.blur();
+        return;
+      }
+      if (document.activeElement === searchRef.current) searchRef.current?.blur();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [query, settingsOpen]);
+
   const projectList = useMemo(() => Object.values(projectMeta), [projectMeta]);
   // какие доски (проекты Jira) встречаются у каждой компании
   const knownBoards = useMemo(() => {
@@ -121,6 +183,38 @@ export default function App() {
       subs: [...subs.entries()].sort((a, b) => a[0].localeCompare(b[0])),
     }));
   }, [allRows]);
+
+  const boardName = useMemo(() => {
+    if (!board) return null;
+    for (const p of projectList) {
+      const found = p.boards.find((b) => b.id === board);
+      if (found) return found.name;
+    }
+    return board;
+  }, [board, projectList]);
+
+  const listTitle = appliedQuery
+    ? "Поиск"
+    : showReview
+      ? "Ревью"
+      : board
+        ? boardName ?? "Доска"
+        : jira
+          ? jiraLabel(jira, projectList)
+          : project
+            ? projectMeta[project]?.name ?? project
+            : "Сегодня";
+
+  const scoped = Boolean(project || jira || board || showReview);
+  const reviewRows =
+    showReview && appliedQuery
+      ? review.filter((r) =>
+          `${r.key} ${r.title}`.toLowerCase().includes(appliedQuery.toLowerCase()),
+        )
+      : review;
+  const visibleRows = showReview ? reviewRows : rows;
+  const showDigest =
+    mode === "list" && !appliedQuery && !showReview && !project && !jira && !board;
 
   return (
     <div className={`app mode-${mode} ${collapsed ? "collapsed" : ""}`}>
@@ -274,7 +368,6 @@ export default function App() {
 
       <section className="pane">
         <div className="pane-head">
-          <span>Задачи</span>
           <div className="seg">
             {(["list", "board", "matrix"] as const).map((m) => (
               <button key={m} className={mode === m ? "on" : ""} onClick={() => setMode(m)}>
@@ -282,17 +375,44 @@ export default function App() {
               </button>
             ))}
           </div>
-          <span className="pane-sub">{status}</span>
+          <label className="search">
+            <svg width="11" height="11" viewBox="0 0 11 11" fill="none" aria-hidden="true">
+              <circle cx="4.8" cy="4.8" r="3.3" stroke="currentColor" strokeWidth="1.1" />
+              <path d="M7.3 7.3 9.6 9.6" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" />
+            </svg>
+            <input
+              ref={searchRef}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Поиск по задачам"
+              aria-label="Поиск по задачам"
+              autoComplete="off"
+              spellCheck={false}
+            />
+            <kbd>⌘K</kbd>
+          </label>
         </div>
+        <ListHeader
+          title={listTitle}
+          count={visibleRows.length}
+          updatedAt={updatedAt}
+          search={Boolean(appliedQuery)}
+          scoped={scoped}
+        />
         <div className="list-wrap">
           {mode === "list" && (
             <>
-              <Digest items={digest} onSelect={setSelected} projects={projectList} />
+              {showDigest && (
+                <Digest items={digest} onSelect={setSelected} projects={projectList} />
+              )}
               <ListPane
-                rows={showReview ? review : rows}
+                rows={visibleRows}
                 selected={selected}
                 onSelect={setSelected}
                 projects={projectList}
+                query={appliedQuery || null}
+                loading={loading}
+                error={loadError}
               />
             </>
           )}

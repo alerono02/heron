@@ -15,6 +15,7 @@ fn issue(key: &str, updated: &str, due: Option<&str>) -> JiraIssue {
         status: "In Progress".into(),
         status_category: "progress".into(),
         description: String::new(),
+        description_blocks: Vec::new(),
         updated: updated.into(),
         assignee: Some("Александр Рыбаков".into()),
         reporter: None,

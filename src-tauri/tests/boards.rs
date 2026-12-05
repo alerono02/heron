@@ -36,6 +36,7 @@ fn issue(key: &str) -> JiraIssue {
         status: "To Do".into(),
         status_category: "todo".into(),
         description: String::new(),
+        description_blocks: Vec::new(),
         updated: "2026-12-05T10:00:00.000+0300".into(),
         assignee: Some("Александр Рыбаков".into()),
         reporter: None,

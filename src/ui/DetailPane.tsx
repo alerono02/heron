@@ -7,6 +7,7 @@ import {
   taskTransitions,
 } from "../api";
 import Composer from "./Composer";
+import Description, { blocksText, plainBlocks } from "./Description";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { jiraColor, jiraLabel } from "./ListPane";
 
@@ -96,8 +97,11 @@ export default function DetailPane({
   const comments = detail.events.filter((e) => e.kind === "comment");
   const links = detail.links;
   const [left, right] = fieldsToRows(detail.fields);
-  const long = detail.description.length > 300;
-  const shown = long && !expanded ? detail.description.slice(0, 300) : detail.description;
+  const blocks =
+    detail.description_blocks?.length
+      ? detail.description_blocks
+      : plainBlocks(detail.description);
+  const long = blocksText(blocks).trim().length > 300;
 
   return (
     <div className="detail">
@@ -183,11 +187,9 @@ export default function DetailPane({
           )}
         </div>
 
-        {detail.description && (
+        {blocks.length > 0 && (
           <div className={`desc ${long && !expanded ? "clamped" : ""}`}>
-            {shown.split("\n\n").map((p, i) => (
-              <p key={i}>{p}</p>
-            ))}
+            <Description blocks={blocks} />
           </div>
         )}
         {long && !expanded && (

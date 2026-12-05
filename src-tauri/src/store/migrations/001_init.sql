@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS task (
   status TEXT NOT NULL,
   status_category TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
+  description_blocks TEXT NOT NULL DEFAULT '[]',
   assignee TEXT,
   reporter TEXT,
   updated_at TEXT NOT NULL DEFAULT '',

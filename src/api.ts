@@ -62,6 +62,54 @@ const demoDetail = (id: string): TaskDetail => ({
   row: demoRows.find((r) => r.id === id) ?? demoRows[0],
   description:
     "В шапке страницы оплаты заказа из r_keeper и iikoCloud при любом количестве блюд используется одна форма слова — «блюд». При одном блюде получается «1 блюд», при двух — «2 блюд».\n\nШаги воспроизведения: открыть страницу оплаты, добавить одно блюдо, затем два, затем одиннадцать.",
+  description_blocks: [
+    {
+      type: "paragraph",
+      spans: [
+        { text: "В шапке страницы оплаты заказа из " },
+        { text: "r_keeper", marks: ["strong"] },
+        { text: " и " },
+        { text: "iikoCloud", marks: ["strong"] },
+        {
+          text: " при любом количестве блюд используется одна форма слова — «блюд». При одном блюде получается «1 блюд», при двух — «2 блюд».",
+        },
+      ],
+    },
+    { type: "heading", level: 3, spans: [{ text: "Шаги воспроизведения" }] },
+    {
+      type: "list",
+      ordered: true,
+      items: [
+        { blocks: [{ type: "paragraph", spans: [{ text: "Открыть страницу оплаты заказа." }] }] },
+        { blocks: [{ type: "paragraph", spans: [{ text: "Добавить в заказ одно блюдо." }] }] },
+        { blocks: [{ type: "paragraph", spans: [{ text: "Добавить два блюда." }] }] },
+        {
+          blocks: [
+            {
+              type: "paragraph",
+              spans: [
+                { text: "Довести до одиннадцати — " },
+                { text: "«11 блюд»", marks: ["code"] },
+                { text: " совпадает случайно." },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    {
+      type: "paragraph",
+      spans: [
+        { text: "Правило склонения уже есть в " },
+        { text: "plural.ts", marks: ["code"] },
+        { text: ", но в шапке оплаты берётся другая функция из " },
+        { text: "format.ts", marks: ["code"] },
+        { text: ". Подробнее — в " },
+        { text: "задаче ABC-390", href: "https://example.atlassian.net/browse/ABC-390" },
+        { text: "." },
+      ],
+    },
+  ],
   epic_key: "ABC-100",
   epic_summary: "Биллинг: новый шлюз",
   fields: [
@@ -305,9 +353,29 @@ export interface SyncReport {
   error: string | null;
 }
 
+export interface TextSpan {
+  text: string;
+  marks?: string[];
+  href?: string | null;
+}
+
+export interface DescriptionListItem {
+  blocks: DescriptionBlock[];
+}
+
+export type DescriptionBlock =
+  | { type: "paragraph"; spans: TextSpan[] }
+  | { type: "heading"; level: number; spans: TextSpan[] }
+  | { type: "list"; ordered: boolean; items: DescriptionListItem[] }
+  | { type: "code_block"; language: string | null; text: string }
+  | { type: "quote"; blocks: DescriptionBlock[] }
+  | { type: "rule" };
+
 export interface TaskDetail {
   row: TaskRow;
   description: string;
+  /** Блоки ADF с бэкенда; HTML в них нет и не будет. */
+  description_blocks: DescriptionBlock[];
   epic_key: string | null;
   epic_summary: string | null;
   fields: [string, string, string][];
@@ -317,7 +385,21 @@ export interface TaskDetail {
 
 export const listTasks = (filter: TaskFilter) =>
   DEMO
-    ? Promise.resolve(demoRows.filter((r) => !filter.mine_only || r.is_mine))
+    ? Promise.resolve(
+        demoRows.filter((r) => {
+          if (filter.mine_only && !r.is_mine) return false;
+          if (filter.project && r.project_id !== filter.project) return false;
+          if (filter.jira_project && (r.jira_project || r.project_id) !== filter.jira_project) {
+            return false;
+          }
+          if (filter.board && !(r.boards ?? []).includes(filter.board)) return false;
+          if (filter.query) {
+            const q = filter.query.trim().toLowerCase();
+            if (!`${r.key} ${r.title}`.toLowerCase().includes(q)) return false;
+          }
+          return true;
+        }),
+      )
     : invoke<TaskRow[]>("tasks_list", { filter });
 export const syncNow = () =>
   DEMO

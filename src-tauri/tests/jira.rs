@@ -1,4 +1,4 @@
-use heron_lib::jira::{JiraClient, parse_issue};
+use heron_lib::jira::{Block, JiraClient, parse_issue};
 use heron_lib::settings::{AuthMode, ProjectConfig};
 
 fn cfg(auth: AuthMode, email: Option<&str>) -> ProjectConfig {
@@ -51,6 +51,42 @@ fn parses_dc_issue_with_plain_description() {
     assert!(iss.description.contains("Vault"));
     assert!(iss.epic_key.is_none());
     assert!(iss.comments.is_empty());
+    // Data Center отдаёт plain text — он тоже приходит блоками, чтобы
+    // карточка рисовала его тем же безопасным путём.
+    assert_eq!(iss.description_blocks.len(), 1, "{:?}", iss.description_blocks);
+    assert!(matches!(iss.description_blocks[0], Block::Paragraph { .. }));
+}
+
+#[test]
+fn adf_becomes_structured_blocks_with_marks_and_links() {
+    let iss = parse_issue(include_str!("fixtures/rich_adf.json"), 3).unwrap();
+    assert!(matches!(
+        iss.description_blocks.first(),
+        Some(Block::Heading { level: 3, .. })
+    ));
+
+    let Block::Paragraph { spans } = &iss.description_blocks[1] else {
+        panic!("второй блок должен быть абзацем: {:?}", iss.description_blocks);
+    };
+    assert!(spans.iter().any(|s| s.text == "жирный" && s.marks.iter().any(|m| m == "strong")));
+    assert!(spans.iter().any(|s| s.text == "code" && s.marks.iter().any(|m| m == "code")));
+    let link = spans.iter().find(|s| s.text == "ссылка").expect("link span");
+    assert_eq!(link.href.as_deref(), Some("https://example.com/doc"));
+    // HTML из Jira остаётся текстом, а не разметкой.
+    assert!(spans.iter().any(|s| s.text.contains("<script>")));
+
+    let Block::List { ordered, items } = &iss.description_blocks[2] else {
+        panic!("третий блок должен быть списком: {:?}", iss.description_blocks);
+    };
+    assert!(*ordered);
+    assert_eq!(items.len(), 2);
+
+    let Block::CodeBlock { language, text } = &iss.description_blocks[3] else {
+        panic!("четвёртый блок должен быть кодом: {:?}", iss.description_blocks);
+    };
+    assert_eq!(language.as_deref(), Some("ts"));
+    assert!(text.contains("const x = 1;"));
+    assert!(text.contains("return x;"));
 }
 
 fn base64_decode(s: &str) -> Vec<u8> {

@@ -1,0 +1,68 @@
+{
+  "key": "ABC-700",
+  "id": "10007",
+  "fields": {
+    "summary": "Описание с разметкой",
+    "status": { "name": "In Progress", "statusCategory": { "key": "indeterminate" } },
+    "description": {
+      "type": "doc",
+      "version": 1,
+      "content": [
+        {
+          "type": "heading",
+          "attrs": { "level": 3 },
+          "content": [{ "type": "text", "text": "Контекст" }]
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            { "type": "text", "text": "Текст " },
+            { "type": "text", "text": "жирный", "marks": [{ "type": "strong" }] },
+            { "type": "text", "text": " и " },
+            {
+              "type": "text",
+              "text": "ссылка",
+              "marks": [{ "type": "link", "attrs": { "href": "https://example.com/doc" } }]
+            },
+            { "type": "text", "text": " и " },
+            { "type": "text", "text": "code", "marks": [{ "type": "code" }] },
+            { "type": "text", "text": " plus <script>alert(1)</script>" }
+          ]
+        },
+        {
+          "type": "orderedList",
+          "content": [
+            {
+              "type": "listItem",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [{ "type": "text", "text": "первый шаг" }]
+                }
+              ]
+            },
+            {
+              "type": "listItem",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [{ "type": "text", "text": "второй шаг" }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "codeBlock",
+          "attrs": { "language": "ts" },
+          "content": [{ "type": "text", "text": "const x = 1;\nreturn x;" }]
+        }
+      ]
+    },
+    "updated": "2026-12-05T10:42:00.000+0300",
+    "assignee": { "displayName": "Анна Ширшова" },
+    "reporter": { "displayName": "Марина Ковалёва" },
+    "parent": null,
+    "comment": { "comments": [] }
+  }
+}

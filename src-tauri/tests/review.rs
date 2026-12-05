@@ -10,6 +10,7 @@ fn issue(key: &str, mine: bool) -> JiraIssue {
         status: "In Progress".into(),
         status_category: "progress".into(),
         description: String::new(),
+        description_blocks: Vec::new(),
         updated: "2026-12-05T10:00:00.000+0300".into(),
         assignee: None,
         reporter: None,

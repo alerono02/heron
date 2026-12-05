@@ -33,6 +33,49 @@ pub struct Transition {
     pub to_status: String,
 }
 
+/// Кусок inline-текста с разметкой ADF. `marks` — только те, что нужны
+/// карточке: `strong`, `em`, `code`, `underline`, `strike`.
+/// `href` заполняется ссылкой из mark `link`.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Default)]
+pub struct Span {
+    pub text: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub marks: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub href: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Default)]
+pub struct ListItem {
+    pub blocks: Vec<Block>,
+}
+
+/// Описание задачи, разобранное из ADF в безопасные блоки. Фронтенд рисует
+/// их React-элементами и никогда не вставляет HTML.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Block {
+    Paragraph {
+        spans: Vec<Span>,
+    },
+    Heading {
+        level: u8,
+        spans: Vec<Span>,
+    },
+    List {
+        ordered: bool,
+        items: Vec<ListItem>,
+    },
+    CodeBlock {
+        language: Option<String>,
+        text: String,
+    },
+    Quote {
+        blocks: Vec<Block>,
+    },
+    Rule,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct JiraIssue {
     pub key: String,
@@ -42,6 +85,8 @@ pub struct JiraIssue {
     pub status: String,
     pub status_category: String,
     pub description: String,
+    /// То же описание, но структурой: заголовки, списки, код, ссылки.
+    pub description_blocks: Vec<Block>,
     pub updated: String,
     pub assignee: Option<String>,
     pub reporter: Option<String>,
@@ -419,10 +464,14 @@ pub fn parse_issue_value(
     }
     .to_string();
 
-    let description = match f.get("description") {
-        Some(Value::String(s)) => s.replace("\r\n", "\n"),
-        Some(v) => adf_to_text(v),
-        None => String::new(),
+    let (description, description_blocks) = match f.get("description") {
+        Some(Value::String(s)) => {
+            let text = s.replace("\r\n", "\n");
+            let blocks = blocks_from_plain(&text);
+            (text, blocks)
+        }
+        Some(v) => (adf_to_text(v), blocks_from_adf(v)),
+        None => (String::new(), Vec::new()),
     };
 
     let epic_key = f
@@ -509,6 +558,7 @@ pub fn parse_issue_value(
         status,
         status_category,
         description,
+        description_blocks,
         updated: f
             .get("updated")
             .and_then(|s| s.as_str())
@@ -552,6 +602,287 @@ fn field_to_string(v: &Value) -> Option<String> {
         }
         _ => None,
     }
+}
+
+/// Описание из простого текста (Jira Data Center): абзацы по пустой строке.
+pub fn blocks_from_plain(text: &str) -> Vec<Block> {
+    text.replace("\r\n", "\n")
+        .split("\n\n")
+        .map(str::trim)
+        .filter(|p| !p.is_empty())
+        .map(|p| Block::Paragraph {
+            spans: vec![Span {
+                text: p.to_string(),
+                marks: Vec::new(),
+                href: None,
+            }],
+        })
+        .collect()
+}
+
+/// ADF-документ в блочную модель карточки. Неизвестные контейнеры
+/// разворачиваются, чтобы текст не терялся; типы, которых нет в модели,
+/// не изобретаются.
+pub fn blocks_from_adf(v: &Value) -> Vec<Block> {
+    let kind = v.get("type").and_then(|t| t.as_str()).unwrap_or_default();
+    if kind == "doc" {
+        return blocks_from_children(v);
+    }
+    block_from_node(v)
+}
+
+fn blocks_from_children(node: &Value) -> Vec<Block> {
+    node.get("content")
+        .and_then(|c| c.as_array())
+        .map(|children| children.iter().flat_map(block_from_node).collect())
+        .unwrap_or_default()
+}
+
+fn block_from_node(node: &Value) -> Vec<Block> {
+    let kind = node.get("type").and_then(|t| t.as_str()).unwrap_or_default();
+    match kind {
+        "paragraph" => {
+            let spans = inline_spans(node);
+            if spans.is_empty() {
+                Vec::new()
+            } else {
+                vec![Block::Paragraph { spans }]
+            }
+        }
+        "heading" => {
+            let level = node
+                .get("attrs")
+                .and_then(|a| a.get("level"))
+                .and_then(|l| l.as_u64())
+                .unwrap_or(2)
+                .clamp(1, 6) as u8;
+            let spans = inline_spans(node);
+            if spans.is_empty() {
+                Vec::new()
+            } else {
+                vec![Block::Heading { level, spans }]
+            }
+        }
+        "bulletList" | "orderedList" => {
+            let items = node
+                .get("content")
+                .and_then(|c| c.as_array())
+                .map(|list| {
+                    list.iter()
+                        .map(|item| ListItem {
+                            blocks: blocks_from_children(item),
+                        })
+                        .filter(|item| !item.blocks.is_empty())
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default();
+            if items.is_empty() {
+                Vec::new()
+            } else {
+                vec![Block::List {
+                    ordered: kind == "orderedList",
+                    items,
+                }]
+            }
+        }
+        "codeBlock" => {
+            let text = node_text(node);
+            if text.is_empty() {
+                Vec::new()
+            } else {
+                vec![Block::CodeBlock {
+                    language: node
+                        .get("attrs")
+                        .and_then(|a| a.get("language"))
+                        .and_then(|l| l.as_str())
+                        .map(str::to_string),
+                    text,
+                }]
+            }
+        }
+        "blockquote" => {
+            let blocks = blocks_from_children(node);
+            if blocks.is_empty() {
+                Vec::new()
+            } else {
+                vec![Block::Quote { blocks }]
+            }
+        }
+        "rule" => vec![Block::Rule],
+        "text" | "hardBreak" | "mention" | "emoji" | "inlineCard" | "date" | "status" => {
+            let mut spans = Vec::new();
+            inline_node(node, &mut spans);
+            if spans.is_empty() {
+                Vec::new()
+            } else {
+                vec![Block::Paragraph { spans }]
+            }
+        }
+        // media/table/panel/expand и прочие контейнеры: не выдумываем
+        // представление, но и не теряем вложенный текст.
+        _ => blocks_from_children(node),
+    }
+}
+
+fn inline_spans(node: &Value) -> Vec<Span> {
+    let mut spans = Vec::new();
+    if let Some(children) = node.get("content").and_then(|c| c.as_array()) {
+        for child in children {
+            inline_node(child, &mut spans);
+        }
+    }
+    spans
+}
+
+fn inline_node(node: &Value, out: &mut Vec<Span>) {
+    let kind = node.get("type").and_then(|t| t.as_str()).unwrap_or_default();
+    match kind {
+        "text" => {
+            let text = node.get("text").and_then(|t| t.as_str()).unwrap_or_default();
+            if text.is_empty() {
+                return;
+            }
+            let mut marks = Vec::new();
+            let mut href = None;
+            if let Some(list) = node.get("marks").and_then(|m| m.as_array()) {
+                for mark in list {
+                    let kind = mark.get("type").and_then(|t| t.as_str()).unwrap_or_default();
+                    match kind {
+                        "link" => {
+                            href = mark
+                                .get("attrs")
+                                .and_then(|a| a.get("href"))
+                                .and_then(|h| h.as_str())
+                                .map(str::to_string);
+                        }
+                        "strong" | "em" | "code" | "underline" | "strike" => {
+                            marks.push(kind.to_string());
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            out.push(Span {
+                text: text.to_string(),
+                marks,
+                href,
+            });
+        }
+        "hardBreak" => out.push(Span {
+            text: "\n".to_string(),
+            marks: Vec::new(),
+            href: None,
+        }),
+        "mention" => {
+            let text = node
+                .get("attrs")
+                .and_then(|a| a.get("text"))
+                .and_then(|t| t.as_str())
+                .map(str::to_string)
+                .or_else(|| {
+                    node.get("attrs")
+                        .and_then(|a| a.get("id"))
+                        .and_then(|t| t.as_str())
+                        .map(|id| format!("@{id}"))
+                });
+            if let Some(text) = text {
+                out.push(Span {
+                    text,
+                    marks: Vec::new(),
+                    href: None,
+                });
+            }
+        }
+        "emoji" => {
+            if let Some(text) = node
+                .get("attrs")
+                .and_then(|a| a.get("text"))
+                .and_then(|t| t.as_str())
+            {
+                out.push(Span {
+                    text: text.to_string(),
+                    marks: Vec::new(),
+                    href: None,
+                });
+            }
+        }
+        "inlineCard" => {
+            if let Some(url) = node
+                .get("attrs")
+                .and_then(|a| a.get("url"))
+                .and_then(|t| t.as_str())
+            {
+                out.push(Span {
+                    text: url.to_string(),
+                    marks: Vec::new(),
+                    href: Some(url.to_string()),
+                });
+            }
+        }
+        "date" => {
+            if let Some(text) = node
+                .get("attrs")
+                .and_then(|a| a.get("timestamp"))
+                .and_then(|t| t.as_i64())
+                .map(|ms| ms.to_string())
+            {
+                out.push(Span {
+                    text,
+                    marks: Vec::new(),
+                    href: None,
+                });
+            }
+        }
+        "status" => {
+            if let Some(text) = node
+                .get("attrs")
+                .and_then(|a| a.get("text"))
+                .and_then(|t| t.as_str())
+            {
+                out.push(Span {
+                    text: text.to_string(),
+                    marks: Vec::new(),
+                    href: None,
+                });
+            }
+        }
+        _ => {
+            if let Some(children) = node.get("content").and_then(|c| c.as_array()) {
+                for child in children {
+                    inline_node(child, out);
+                }
+            } else if let Some(text) = node.get("text").and_then(|t| t.as_str()) {
+                out.push(Span {
+                    text: text.to_string(),
+                    marks: Vec::new(),
+                    href: None,
+                });
+            }
+        }
+    }
+}
+
+fn node_text(node: &Value) -> String {
+    let mut out = String::new();
+    if let Some(children) = node.get("content").and_then(|c| c.as_array()) {
+        for child in children {
+            match child
+                .get("type")
+                .and_then(|t| t.as_str())
+                .unwrap_or_default()
+            {
+                "text" => out.push_str(
+                    child
+                        .get("text")
+                        .and_then(|t| t.as_str())
+                        .unwrap_or_default(),
+                ),
+                "hardBreak" => out.push('\n'),
+                _ => out.push_str(&node_text(child)),
+            }
+        }
+    }
+    out
 }
 
 fn adf_to_text(v: &Value) -> String {
