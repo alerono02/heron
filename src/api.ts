@@ -32,3 +32,47 @@ export const tokenPresent = (projectId: string) =>
   invoke<boolean>("token_present", { projectId });
 export const testConnection = (projectId: string) =>
   invoke<string>("jira_test_connection", { projectId });
+
+export interface TaskFilter {
+  mine_only: boolean;
+  project: string | null;
+  board: string | null;
+  query: string | null;
+}
+
+export interface TaskRow {
+  id: string;
+  key: string;
+  project_id: string;
+  title: string;
+  status: string;
+  status_category: string;
+  updated: string;
+  has_branch: boolean;
+  mr_num: string | null;
+  mr_target: string | null;
+  is_mine: boolean;
+}
+
+export interface SyncReport {
+  project_id: string;
+  fetched: number;
+  updated: number;
+  error: string | null;
+}
+
+export interface TaskDetail {
+  row: TaskRow;
+  description: string;
+  epic_key: string | null;
+  epic_summary: string | null;
+  fields: [string, string][];
+  events: { kind: string; from_value: string | null; to_value: string | null; author: string | null; at: string }[];
+  links: { kind: string; reference: string; title: string | null }[];
+}
+
+export const listTasks = (filter: TaskFilter) =>
+  invoke<TaskRow[]>("tasks_list", { filter });
+export const syncNow = () => invoke<SyncReport[]>("sync_now");
+export const getTask = (taskId: string) =>
+  invoke<TaskDetail | null>("task_get", { taskId });

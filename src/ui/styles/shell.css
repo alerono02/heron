@@ -122,3 +122,98 @@ select:focus {
   color: var(--good);
   font-size: 12px;
 }
+.list-body {
+  overflow: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.group-head {
+  font-size: 10px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--t3);
+  padding: 8px 8px 6px;
+}
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  text-align: left;
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+}
+.row:hover {
+  background: var(--raise);
+}
+.row.on {
+  background: var(--raise);
+  border-color: var(--line);
+}
+.row-top {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  min-width: 0;
+}
+.row .key {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 11px;
+  color: var(--info);
+  flex: none;
+  translate: no;
+}
+.row .title {
+  font-size: 13.5px;
+  color: var(--t1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.row-meta {
+  display: flex;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--t3);
+}
+.cat {
+  color: var(--t2);
+}
+.cat-todo {
+  color: var(--t3);
+}
+.cat-progress {
+  color: #8fa8d8;
+}
+.cat-done {
+  color: var(--good);
+}
+.scope {
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 3px 10px;
+  font-size: 12px;
+  color: var(--t3);
+}
+.scope.on {
+  color: var(--t1);
+  background: var(--raise2);
+}
+.sync-status {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--t3);
+}
+.sync-btn {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--t2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 3px 8px;
+  text-transform: none;
+  letter-spacing: 0;
+}
