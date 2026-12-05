@@ -132,7 +132,6 @@ export default function SettingsSheet({ onClose }: { onClose: () => void }) {
                   </label>
                 )}
               </div>
-              </div>
               {p.auth === "cloud" && p.base_url.startsWith("https://") && !p.base_url.includes("atlassian.net") && (
                 <div className="hint-box">
                   Домен не похож на Jira Cloud. Скорее всего это Data Center — там нужен
