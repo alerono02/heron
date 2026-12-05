@@ -2,5 +2,9 @@ node_modules/
 dist/
 src-tauri/target/
 .superpowers/
+.cache/
+.data/
+.state/
 .DS_Store
 *.log
+.cargo/
