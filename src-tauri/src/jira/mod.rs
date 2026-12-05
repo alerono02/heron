@@ -53,6 +53,7 @@ pub struct JiraClient {
     base_url: String,
     api: &'static str,
     auth: String,
+    mode: &'static str,
     http: reqwest::Client,
 }
 
@@ -71,10 +72,15 @@ impl JiraClient {
             AuthMode::Cloud => "rest/api/3",
             AuthMode::DataCenter => "rest/api/2",
         };
+        let mode = match cfg.auth {
+            AuthMode::Cloud => "Jira Cloud (email + API-токен)",
+            AuthMode::DataCenter => "Data Center (Personal Access Token)",
+        };
         JiraClient {
             base_url: cfg.base_url.trim_end_matches('/').to_string(),
             api,
             auth,
+            mode,
             http: reqwest::Client::new(),
         }
     }
@@ -105,19 +111,7 @@ impl JiraClient {
             .map_err(|e| JiraError::Network(e.to_string()))?;
 
         if !status.is_success() {
-            let message = serde_json::from_str::<Value>(&text)
-                .ok()
-                .and_then(|v| {
-                    v.get("errorMessages")
-                        .and_then(|m| m.get(0))
-                        .and_then(|m| m.as_str())
-                        .map(|s| s.to_string())
-                })
-                .unwrap_or_else(|| text.chars().take(300).collect());
-            return Err(JiraError::Http {
-                status: status.as_u16(),
-                message,
-            });
+            return Err(http_error(status.as_u16(), &text, self.mode));
         }
 
         serde_json::from_str(&text).map_err(|e| JiraError::Parse(e.to_string()))
@@ -172,16 +166,7 @@ impl JiraClient {
         let status = resp.status();
         let text = resp.text().await.unwrap_or_default();
         if !status.is_success() {
-            let message = serde_json::from_str::<Value>(&text)
-                .ok()
-                .and_then(|v| {
-                    v.get("errorMessages")
-                        .and_then(|m| m.get(0))
-                        .and_then(|m| m.as_str())
-                        .map(|s| s.to_string())
-                })
-                .unwrap_or_else(|| text.chars().take(300).collect());
-            return Err(JiraError::Http { status: status.as_u16(), message });
+            return Err(http_error(status.as_u16(), &text, self.mode));
         }
         serde_json::from_str(&text).map_err(|e| JiraError::Parse(e.to_string()))
     }
@@ -484,4 +469,42 @@ fn urlencode(s: &str) -> String {
 
 pub fn transition_body(id: &str) -> String {
     format!(r#"{{"transition":{{"id":"{id}"}}}}"#)
+}
+
+fn http_error(status: u16, body: &str, mode: &str) -> JiraError {
+    if status == 401 {
+        return JiraError::Http {
+            status,
+            message: format!(
+                "Jira не приняла учётные данные. Сейчас выбран режим «{mode}». \
+                 Для Data Center нужен Personal Access Token и режим Data Center (PAT), \
+                 для Cloud — email и API-токен. Проверь домен: atlassian.net — это Cloud."
+            ),
+        };
+    }
+    let message = serde_json::from_str::<Value>(body)
+        .ok()
+        .and_then(|v| {
+            v.get("errorMessages")
+                .and_then(|m| m.get(0))
+                .and_then(|m| m.as_str())
+                .map(|s| s.to_string())
+        })
+        .unwrap_or_else(|| plain_text(body));
+    JiraError::Http { status, message }
+}
+
+fn plain_text(html: &str) -> String {
+    let mut out = String::new();
+    let mut in_tag = false;
+    for ch in html.chars() {
+        match ch {
+            '<' => in_tag = true,
+            '>' => in_tag = false,
+            c if !in_tag => out.push(c),
+            _ => {}
+        }
+    }
+    let squeezed = out.split_whitespace().collect::<Vec<_>>().join(" ");
+    squeezed.chars().take(200).collect()
 }
