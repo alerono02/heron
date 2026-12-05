@@ -19,13 +19,13 @@ describe("views", () => {
       [{ ...row, status_category: "todo" }, { ...row, id: "abc:ABC-2", status_category: "progress" }],
       [{ id: "abc", name: "ABC" }],
     );
-    expect(rows.at(-1)?.totals?.todo).toBe(1);
-    expect(rows.at(-1)?.totals?.progress).toBe(1);
+    expect(rows[rows.length - 1]?.totals?.todo).toBe(1);
+    expect(rows[rows.length - 1]?.totals?.progress).toBe(1);
   });
 
   it("counts every task, not just the first page", () => {
     const many = Array.from({ length: 120 }, (_, i) => ({ ...row, id: `abc:ABC-${i}` }));
     const rows = matrixRows(many, [{ id: "abc", name: "ABC" }]);
-    expect(rows.at(-1)?.totals?.todo ?? 0).toBe(120);
+    expect(rows[rows.length - 1]?.totals?.todo ?? 0).toBe(120);
   });
 });
