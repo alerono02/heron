@@ -16,7 +16,14 @@ export default function Popover() {
     let alive = true;
     Promise.all([
       getDigest(true),
-      listTasks({ mine_only: true, project: null, jira_project: null, board: null, query: null }),
+      listTasks({
+        mine_only: true,
+        project: null,
+        jira_project: null,
+        board: null,
+        query: null,
+        include_done: false,
+      }),
       getSettings().catch(() => ({ projects: [] })),
     ])
       .then(([digest, tasks, settings]) => {
@@ -126,6 +133,7 @@ export default function Popover() {
                 jira_project: null,
                 board: null,
                 query: null,
+                include_done: false,
               }).catch(() => []),
             ]);
             setItems(digest);

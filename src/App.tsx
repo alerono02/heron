@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type BoardInfo, type DigestItem, type ProjectConfig, type TaskRow, getDigest, getSettings, listTasks, reviewTasks, syncNow } from "./api";
 import DetailPane from "./ui/DetailPane";
 import Digest from "./ui/Digest";
 import { BoardView, MatrixView } from "./ui/views";
 import ListPane, { jiraColor, jiraLabel, projectColor } from "./ui/ListPane";
-import ListHeader, { countLabel } from "./ui/ListHeader";
+import ListHeader from "./ui/ListHeader";
 import { nextSelection } from "./ui/selection";
 import Mark from "./ui/Mark";
 import SettingsSheet from "./ui/SettingsSheet";
@@ -49,8 +49,14 @@ export default function App() {
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [showDone, setShowDone] = useState(false);
+  const [detailWidth, setDetailWidth] = useState(() => {
+    if (typeof window === "undefined") return 560;
+    return Math.min(620, Math.max(380, window.innerWidth - 620));
+  });
   const searchRef = useRef<HTMLInputElement>(null);
   const loadSeq = useRef(0);
+  const dragRef = useRef<{ startX: number; startW: number } | null>(null);
 
   const load = useCallback(async () => {
     const seq = ++loadSeq.current;
@@ -64,16 +70,24 @@ export default function App() {
           jira_project: jira,
           board,
           query: appliedQuery || null,
+          include_done: showDone,
         }),
         // сайдбар не должен зависеть от выбранной доски: счётчики и дерево
-        // строятся по полному набору
-        listTasks({ mine_only: onlyMine, project: null, jira_project: null, board: null, query: null }),
+        // строятся по полному набору, включая закрытые.
+        listTasks({
+          mine_only: onlyMine,
+          project: null,
+          jira_project: null,
+          board: null,
+          query: null,
+          include_done: true,
+        }),
       ]);
       // ответ на устаревший запрос не должен перетирать свежий
       if (seq !== loadSeq.current) return;
       setRows(list);
       setAllRows(everything);
-      setStatus(countLabel(list.length));
+      setStatus("");
       setUpdatedAt(new Date());
       getDigest(onlyMine).then(setDigest).catch(() => setDigest([]));
       reviewTasks().then(setReview).catch(() => setReview([]));
@@ -95,7 +109,7 @@ export default function App() {
     } finally {
       if (seq === loadSeq.current) setLoading(false);
     }
-  }, [onlyMine, project, jira, board, appliedQuery]);
+  }, [onlyMine, project, jira, board, appliedQuery, showDone]);
 
   // Поиск не должен дёргать SQLite на каждую букву.
   useEffect(() => {
@@ -190,23 +204,32 @@ export default function App() {
   }, [query, settingsOpen]);
 
   const projectList = useMemo(() => Object.values(projectMeta), [projectMeta]);
+  // Счётчики и дерево по умолчанию не учитывают закрытые задачи.
+  const countRows = useMemo(
+    () => (showDone ? allRows : allRows.filter((r) => r.status_category !== "done")),
+    [allRows, showDone],
+  );
+  const doneCount = useMemo(
+    () => allRows.filter((r) => r.status_category === "done").length,
+    [allRows],
+  );
   // какие доски (проекты Jira) встречаются у каждой компании
   const knownBoards = useMemo(() => {
     const map: Record<string, string[]> = {};
-    allRows.forEach((r) => {
+    countRows.forEach((r) => {
       const key = r.jira_project || r.project_id;
       const list = (map[r.project_id] ??= []);
       if (!list.includes(key)) list.push(key);
     });
     Object.values(map).forEach((list) => list.sort());
     return map;
-  }, [allRows]);
+  }, [countRows]);
 
   // Подключение — зонтик; под ним доски проекта. Если доски ещё не
   // подтянуты, показываем Jira-проекты, чтобы дерево не пустело.
   const tree = useMemo(() => {
     const map = new Map<string, Map<string, number>>();
-    allRows.forEach((r) => {
+    countRows.forEach((r) => {
       const conn = r.project_id;
       const sub = r.jira_project || conn;
       const subs = map.get(conn) ?? new Map<string, number>();
@@ -219,10 +242,10 @@ export default function App() {
       subs: [...subs.entries()].sort((a, b) => a[0].localeCompare(b[0])),
       boards: (projectMeta[id]?.boards ?? []).map((b) => ({
         ...b,
-        count: allRows.filter((r) => (r.boards ?? []).includes(b.id)).length,
+        count: countRows.filter((r) => (r.boards ?? []).includes(b.id)).length,
       })),
     }));
-  }, [allRows, projectMeta]);
+  }, [countRows, projectMeta]);
 
   const allBoards = useMemo<BoardInfo[]>(
     () =>
@@ -230,13 +253,13 @@ export default function App() {
         p.boards.map((b) => ({
           id: b.id,
           name: b.name,
-          count: allRows.filter((r) => (r.boards ?? []).includes(b.id)).length,
+          count: countRows.filter((r) => (r.boards ?? []).includes(b.id)).length,
           color: b.color ?? p.color ?? null,
           jira_project: b.jira_project ?? p.id,
           project_id: p.id,
         })),
       ),
-    [projectList, allRows],
+    [projectList, countRows],
   );
 
   // Матрица показывает только доски текущей выборки — как прототип.
@@ -320,8 +343,22 @@ export default function App() {
     return () => document.removeEventListener("keydown", onKey);
   }, [visibleRows, selected, settingsOpen]);
 
+  const clampDetailWidth = useCallback((width: number) => {
+    const max = Math.max(340, window.innerWidth - 250 - 320 - 6);
+    return Math.min(max, Math.max(340, width));
+  }, []);
+
+  useEffect(() => {
+    const onResize = () => setDetailWidth((w) => clampDetailWidth(w));
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [clampDetailWidth]);
+
   return (
-    <div className={`app mode-${mode} ${collapsed ? "collapsed" : ""}`}>
+    <div
+      className={`app mode-${mode} ${collapsed ? "collapsed" : ""}`}
+      style={{ "--detail-w": `${detailWidth}px` } as CSSProperties}
+    >
       <aside className={`pane sidebar ${collapsed ? "is-collapsed" : ""}`}>
         <div className="side-top" data-tauri-drag-region>
           {!collapsed && (
@@ -383,6 +420,24 @@ export default function App() {
             </svg>
             {!collapsed && <span>Только мои</span>}
           </button>
+          <button
+            className={`nav-item toggle ${showDone ? "on" : ""}`}
+            onClick={() => setShowDone((v) => !v)}
+            title="Показать закрытые задачи"
+            aria-pressed={showDone}
+          >
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path
+                d="M2 8s2.2-4 6-4 6 4 6 4-2.2 4-6 4-6-4-6-4Z"
+                stroke="currentColor"
+                strokeWidth="1.3"
+                strokeLinejoin="round"
+              />
+              <circle cx="8" cy="8" r="1.8" stroke="currentColor" strokeWidth="1.3" />
+            </svg>
+            {!collapsed && <span>{showDone ? "Скрыть готовые" : "Показать готовые"}</span>}
+            {!collapsed && <span className="count">{doneCount}</span>}
+          </button>
         </nav>
 
         {!collapsed && (
@@ -399,7 +454,7 @@ export default function App() {
             >
               <span className="dot" />
               <span>Все</span>
-              <span className="count">{allRows.length}</span>
+              <span className="count">{countRows.length}</span>
             </button>
             {tree.map((node) => (
               <div key={node.id}>
@@ -495,7 +550,7 @@ export default function App() {
             </svg>
             {!collapsed && <span>Настройки</span>}
           </button>
-          {!collapsed && <div className="sync-status">{status}</div>}
+          {!collapsed && status && <div className="sync-status">{status}</div>}
         </div>
       </aside>
 
@@ -576,6 +631,39 @@ export default function App() {
           )}
         </div>
       </section>
+
+      <div
+        className="splitter"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Изменить ширину списка и карточки"
+        tabIndex={0}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          dragRef.current = { startX: e.clientX, startW: detailWidth };
+        }}
+        onPointerMove={(e) => {
+          const drag = dragRef.current;
+          if (!drag) return;
+          setDetailWidth(clampDetailWidth(drag.startW + (drag.startX - e.clientX)));
+        }}
+        onPointerUp={(e) => {
+          dragRef.current = null;
+          try {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+          } catch {
+            /* указатель уже отпущен */
+          }
+        }}
+        onPointerCancel={() => {
+          dragRef.current = null;
+        }}
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+          e.preventDefault();
+          setDetailWidth((w) => clampDetailWidth(w + (e.key === "ArrowLeft" ? 20 : -20)));
+        }}
+      />
 
       <section className="pane">
         <div className="pane-head">Задача</div>

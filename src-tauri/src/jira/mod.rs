@@ -23,6 +23,8 @@ pub struct Comment {
     pub id: String,
     pub author: String,
     pub body: String,
+    /// Разметка комментария: ADF (Cloud) или wiki (Data Center).
+    pub blocks: Vec<Block>,
     pub created: String,
 }
 
@@ -441,7 +443,7 @@ pub fn names_map(v: &Value) -> BTreeMap<String, String> {
 
 pub fn parse_issue_value(
     v: &Value,
-    _api_version: u8,
+    api_version: u8,
     names: &BTreeMap<String, String>,
 ) -> Result<JiraIssue> {
     let key = v
@@ -481,7 +483,12 @@ pub fn parse_issue_value(
     let (description, description_blocks) = match f.get("description") {
         Some(Value::String(s)) => {
             let text = s.replace("\r\n", "\n");
-            let blocks = blocks_from_plain(&text);
+            // Data Center отдаёт wiki-разметку, Cloud — ADF.
+            let blocks = if api_version < 3 {
+                blocks_from_wiki(&text)
+            } else {
+                blocks_from_plain(&text)
+            };
             (text, blocks)
         }
         Some(v) => (adf_to_text(v), blocks_from_adf(v)),
@@ -506,28 +513,40 @@ pub fn parse_issue_value(
         .and_then(|c| c.as_array())
         .map(|list| {
             list.iter()
-                .map(|c| Comment {
-                    id: c
-                        .get("id")
-                        .and_then(|i| i.as_str())
-                        .unwrap_or_default()
-                        .to_string(),
-                    author: c
-                        .get("author")
-                        .and_then(|a| a.get("displayName"))
-                        .and_then(|n| n.as_str())
-                        .unwrap_or_default()
-                        .to_string(),
-                    body: match c.get("body") {
-                        Some(Value::String(s)) => s.clone(),
-                        Some(v) => adf_to_text(v),
-                        None => String::new(),
-                    },
-                    created: c
-                        .get("created")
-                        .and_then(|i| i.as_str())
-                        .unwrap_or_default()
-                        .to_string(),
+                .map(|c| {
+                    let (body, blocks) = match c.get("body") {
+                        Some(Value::String(s)) => {
+                            let text = s.replace("\r\n", "\n");
+                            let blocks = if api_version < 3 {
+                                blocks_from_wiki(&text)
+                            } else {
+                                blocks_from_plain(&text)
+                            };
+                            (text, blocks)
+                        }
+                        Some(v) => (adf_to_text(v), blocks_from_adf(v)),
+                        None => (String::new(), Vec::new()),
+                    };
+                    Comment {
+                        id: c
+                            .get("id")
+                            .and_then(|i| i.as_str())
+                            .unwrap_or_default()
+                            .to_string(),
+                        author: c
+                            .get("author")
+                            .and_then(|a| a.get("displayName"))
+                            .and_then(|n| n.as_str())
+                            .unwrap_or_default()
+                            .to_string(),
+                        body,
+                        blocks,
+                        created: c
+                            .get("created")
+                            .and_then(|i| i.as_str())
+                            .unwrap_or_default()
+                            .to_string(),
+                    }
                 })
                 .collect()
         })
@@ -618,7 +637,275 @@ fn field_to_string(v: &Value) -> Option<String> {
     }
 }
 
-/// Описание из простого текста (Jira Data Center): абзацы по пустой строке.
+/// Data Center присылает wiki-разметку: `h3.`, `*жирный*`, `{{code}}`,
+/// `[текст|url]`, `* пункт`, `{code}`. Разбираем основные конструкции,
+/// неизвестное оставляем текстом.
+pub fn blocks_from_wiki(text: &str) -> Vec<Block> {
+    let normalized = text.replace("\r\n", "\n");
+    let lines: Vec<&str> = normalized.lines().collect();
+    let mut blocks = Vec::new();
+    let mut i = 0;
+    while i < lines.len() {
+        let line = lines[i].trim_end();
+        let trimmed = line.trim_start();
+        if trimmed.is_empty() {
+            i += 1;
+            continue;
+        }
+
+        if trimmed.starts_with("{code") {
+            let language = trimmed
+                .strip_prefix("{code")
+                .and_then(|rest| rest.strip_suffix('}'))
+                .map(|rest| rest.trim_start_matches(':').trim())
+                .filter(|s| !s.is_empty())
+                .map(str::to_string);
+            i += 1;
+            let mut code = Vec::new();
+            while i < lines.len() && lines[i].trim() != "{code}" {
+                code.push(lines[i]);
+                i += 1;
+            }
+            if i < lines.len() {
+                i += 1;
+            }
+            blocks.push(Block::CodeBlock {
+                language,
+                text: code.join("\n"),
+            });
+            continue;
+        }
+
+        if let Some(level) = wiki_heading_level(trimmed) {
+            blocks.push(Block::Heading {
+                level,
+                spans: inline_wiki(trimmed[3..].trim()),
+            });
+            i += 1;
+            continue;
+        }
+
+        if trimmed == "----" {
+            blocks.push(Block::Rule);
+            i += 1;
+            continue;
+        }
+
+        if let Some(content) = trimmed
+            .strip_prefix("bq. ")
+            .or_else(|| trimmed.strip_prefix("> "))
+        {
+            let mut quote = vec![content.to_string()];
+            i += 1;
+            while i < lines.len() {
+                let next = lines[i].trim_start();
+                if let Some(content) = next
+                    .strip_prefix("bq. ")
+                    .or_else(|| next.strip_prefix("> "))
+                {
+                    quote.push(content.to_string());
+                    i += 1;
+                } else {
+                    break;
+                }
+            }
+            blocks.push(Block::Quote {
+                blocks: vec![Block::Paragraph {
+                    spans: inline_wiki(&quote.join("\n")),
+                }],
+            });
+            continue;
+        }
+
+        if wiki_bullet(trimmed).is_some() {
+            let mut items = Vec::new();
+            while i < lines.len() {
+                let next = lines[i].trim_start();
+                let Some(content) = wiki_bullet(next) else { break };
+                items.push(ListItem {
+                    blocks: vec![Block::Paragraph {
+                        spans: inline_wiki(content),
+                    }],
+                });
+                i += 1;
+            }
+            blocks.push(Block::List {
+                ordered: false,
+                items,
+            });
+            continue;
+        }
+
+        if wiki_ordered(trimmed).is_some() {
+            let mut items = Vec::new();
+            while i < lines.len() {
+                let next = lines[i].trim_start();
+                let Some(content) = wiki_ordered(next) else { break };
+                items.push(ListItem {
+                    blocks: vec![Block::Paragraph {
+                        spans: inline_wiki(content),
+                    }],
+                });
+                i += 1;
+            }
+            blocks.push(Block::List {
+                ordered: true,
+                items,
+            });
+            continue;
+        }
+
+        let mut paragraph = Vec::new();
+        while i < lines.len() {
+            let next = lines[i].trim_start();
+            if next.is_empty() || is_wiki_block_start(next) {
+                break;
+            }
+            paragraph.push(lines[i].trim_end());
+            i += 1;
+        }
+        if !paragraph.is_empty() {
+            blocks.push(Block::Paragraph {
+                spans: inline_wiki(&paragraph.join("\n")),
+            });
+        }
+    }
+    blocks
+}
+
+fn wiki_heading_level(line: &str) -> Option<u8> {
+    let bytes = line.as_bytes();
+    if bytes.len() >= 4
+        && bytes[0] == b'h'
+        && (b'1'..=b'6').contains(&bytes[1])
+        && bytes[2] == b'.'
+        && bytes[3] == b' '
+    {
+        Some(bytes[1] - b'0')
+    } else {
+        None
+    }
+}
+
+fn wiki_bullet(line: &str) -> Option<&str> {
+    let prefix = line.chars().take_while(|c| *c == '*').count();
+    if prefix > 0 && line[prefix..].starts_with(' ') {
+        Some(line[prefix..].trim_start())
+    } else {
+        None
+    }
+}
+
+fn wiki_ordered(line: &str) -> Option<&str> {
+    let prefix = line.chars().take_while(|c| *c == '#').count();
+    if prefix > 0 && line[prefix..].starts_with(' ') {
+        Some(line[prefix..].trim_start())
+    } else {
+        None
+    }
+}
+
+fn is_wiki_block_start(line: &str) -> bool {
+    wiki_heading_level(line).is_some()
+        || line.starts_with("{code")
+        || line == "----"
+        || line.starts_with("bq. ")
+        || line.starts_with("> ")
+        || wiki_bullet(line).is_some()
+        || wiki_ordered(line).is_some()
+}
+
+fn inline_wiki(text: &str) -> Vec<Span> {
+    let mut out = Vec::new();
+    let mut buf = String::new();
+    let mut rest = text;
+    while !rest.is_empty() {
+        if let Some(after) = rest.strip_prefix("\\\\") {
+            flush_span(&mut out, &mut buf);
+            out.push(Span {
+                text: "\n".into(),
+                marks: Vec::new(),
+                href: None,
+            });
+            rest = after;
+            continue;
+        }
+        if let Some(after) = rest.strip_prefix("{{") {
+            if let Some(end) = after.find("}}") {
+                flush_span(&mut out, &mut buf);
+                out.push(Span {
+                    text: after[..end].to_string(),
+                    marks: vec!["code".into()],
+                    href: None,
+                });
+                rest = &after[end + 2..];
+                continue;
+            }
+        }
+        if let Some(inner) = rest.strip_prefix('*') {
+            if let Some(end) = inner.find('*') {
+                if end > 0 {
+                    flush_span(&mut out, &mut buf);
+                    out.push(Span {
+                        text: inner[..end].to_string(),
+                        marks: vec!["strong".into()],
+                        href: None,
+                    });
+                    rest = &inner[end + 1..];
+                    continue;
+                }
+            }
+        }
+        if let Some(inner) = rest.strip_prefix('_') {
+            if let Some(end) = inner.find('_') {
+                if end > 0 {
+                    flush_span(&mut out, &mut buf);
+                    out.push(Span {
+                        text: inner[..end].to_string(),
+                        marks: vec!["em".into()],
+                        href: None,
+                    });
+                    rest = &inner[end + 1..];
+                    continue;
+                }
+            }
+        }
+        if let Some(inner) = rest.strip_prefix('[') {
+            if let Some(end) = inner.find(']') {
+                let raw = &inner[..end];
+                let (label, href) = match raw.split_once('|') {
+                    Some((label, href)) => (label, href),
+                    None => (raw, raw),
+                };
+                flush_span(&mut out, &mut buf);
+                out.push(Span {
+                    text: label.to_string(),
+                    marks: Vec::new(),
+                    href: Some(href.to_string()),
+                });
+                rest = &inner[end + 1..];
+                continue;
+            }
+        }
+        let ch = rest.chars().next().unwrap_or_default();
+        buf.push(ch);
+        rest = &rest[ch.len_utf8()..];
+    }
+    flush_span(&mut out, &mut buf);
+    out
+}
+
+fn flush_span(out: &mut Vec<Span>, buf: &mut String) {
+    if !buf.is_empty() {
+        out.push(Span {
+            text: std::mem::take(buf),
+            marks: Vec::new(),
+            href: None,
+        });
+    }
+}
+
+/// Описание из простого текста (Jira Cloud, если пришла строка): абзацы по пустой строке.
 pub fn blocks_from_plain(text: &str) -> Vec<Block> {
     text.replace("\r\n", "\n")
         .split("\n\n")

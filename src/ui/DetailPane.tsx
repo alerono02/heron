@@ -330,7 +330,11 @@ export default function DetailPane({
               <div className="ev" key={i}>
                 <div className="who">{(e.author ?? "—").split(" ")[0]}</div>
                 <div className="what">
-                  {e.to_value}
+                  {e.blocks?.length ? (
+                    <Description blocks={e.blocks} inline />
+                  ) : (
+                    e.to_value
+                  )}
                   <span className="when">{formatDate(e.at)}</span>
                 </div>
               </div>

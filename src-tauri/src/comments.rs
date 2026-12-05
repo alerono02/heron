@@ -65,6 +65,7 @@ pub async fn post_comment(
             .unwrap_or_default()
             .to_string(),
         body: body.to_string(),
+        blocks: crate::jira::blocks_from_plain(body),
         created: v
             .get("created")
             .and_then(|c| c.as_str())

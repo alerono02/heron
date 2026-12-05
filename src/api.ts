@@ -129,6 +129,16 @@ const demoDetail = (id: string): TaskDetail => ({
       kind: "comment",
       from_value: null,
       to_value: "Логи приложила, на стейдже воспроизводится стабильно.",
+      blocks: [
+        {
+          type: "paragraph",
+          spans: [
+            { text: "Логи приложила, на " },
+            { text: "стейдже", marks: ["strong"] },
+            { text: " воспроизводится стабильно." },
+          ],
+        },
+      ],
       author: "Марина Ковалёва",
       at: "2026-12-04T12:00:00.000+0300",
     },
@@ -144,6 +154,17 @@ const demoDetail = (id: string): TaskDetail => ({
       from_value: null,
       to_value:
         "[Alexander Rybakov](https://git.plvn.cc/arybakov) mentioned this issue in a commit of plvn / web_client on branch feature/PLAVNO-403-404: «FIX: PLAVNO-403, PLAVNO-404». Длинный автоматический комментарий от GitLab, который раньше растягивал блок обсуждения на пол-экрана.",
+      blocks: [
+        {
+          type: "paragraph",
+          spans: [
+            { text: "Alexander Rybakov", href: "https://git.plvn.cc/arybakov" },
+            {
+              text: " mentioned this issue in a commit of plvn / web_client on branch feature/PLAVNO-403-404: «FIX: PLAVNO-403, PLAVNO-404».",
+            },
+          ],
+        },
+      ],
       author: "GitLab",
       at: "2026-12-04T10:00:00.000+0300",
     },
@@ -228,6 +249,26 @@ const demoCommits: Record<string, number> = {
 };
 demoRows.forEach((r) => {
   r.commit_count = demoCommits[r.key] ?? 0;
+});
+// Закрытая задача для проверки тумблера «Показать готовые» — по умолчанию скрыта.
+demoRows.push({
+  id: "ABC:ABC-380",
+  key: "ABC-380",
+  project_id: "ABC",
+  jira_project: "ABC",
+  title: "Релиз 14.10",
+  status: "Done",
+  status_category: "done",
+  updated: new Date(Date.now() - 4 * 86400000).toISOString(),
+  has_branch: false,
+  mr_num: null,
+  mr_target: null,
+  is_mine: true,
+  branch: null,
+  activity: [0, 0, 0, 1, 0, 0, 0],
+  boards: ["ABC-s42"],
+  due: null,
+  commit_count: 0,
 });
 
 export type AuthMode = "cloud" | "dc";
@@ -367,6 +408,8 @@ export interface TaskFilter {
   jira_project?: string | null;
   board: string | null;
   query: string | null;
+  /** false — скрыть закрытые/готовые задачи. */
+  include_done?: boolean;
 }
 
 export interface TaskRow {
@@ -432,7 +475,14 @@ export interface TaskDetail {
   epic_summary: string | null;
   reporter: string | null;
   fields: [string, string, string][];
-  events: { kind: string; from_value: string | null; to_value: string | null; author: string | null; at: string }[];
+  events: {
+    kind: string;
+    from_value: string | null;
+    to_value: string | null;
+    author: string | null;
+    at: string;
+    blocks?: DescriptionBlock[];
+  }[];
   links: TaskLink[];
 }
 
@@ -441,6 +491,7 @@ export const listTasks = (filter: TaskFilter) =>
     ? Promise.resolve(
         demoRows.filter((r) => {
           if (filter.mine_only && !r.is_mine) return false;
+          if (filter.include_done === false && r.status_category === "done") return false;
           if (filter.project && r.project_id !== filter.project) return false;
           if (filter.jira_project && (r.jira_project || r.project_id) !== filter.jira_project) {
             return false;

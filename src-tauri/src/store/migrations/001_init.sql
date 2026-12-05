@@ -39,7 +39,8 @@ CREATE TABLE IF NOT EXISTS event (
   from_value TEXT,
   to_value TEXT,
   author TEXT,
-  at TEXT NOT NULL
+  at TEXT NOT NULL,
+  blocks_json TEXT NOT NULL DEFAULT '[]'
 );
 
 CREATE TABLE IF NOT EXISTS draft (

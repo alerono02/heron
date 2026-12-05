@@ -89,6 +89,39 @@ fn adf_becomes_structured_blocks_with_marks_and_links() {
     assert!(text.contains("return x;"));
 }
 
+#[test]
+fn data_center_wiki_description_and_comments_become_blocks() {
+    let iss = parse_issue(include_str!("fixtures/dc_wiki_issue.json"), 2).unwrap();
+    assert!(matches!(
+        iss.description_blocks.first(),
+        Some(Block::Heading { level: 3, .. })
+    ));
+
+    let Block::Paragraph { spans } = &iss.description_blocks[1] else {
+        panic!("ожидался абзац: {:?}", iss.description_blocks);
+    };
+    assert!(spans.iter().any(|s| s.text == "жирным" && s.marks.iter().any(|m| m == "strong")));
+    let link = spans.iter().find(|s| s.text == "ссылкой").expect("wiki link");
+    assert_eq!(link.href.as_deref(), Some("https://example.com/doc"));
+
+    assert!(matches!(
+        &iss.description_blocks[2],
+        Block::List { ordered: false, items } if items.len() == 2
+    ));
+    assert!(matches!(
+        &iss.description_blocks[3],
+        Block::CodeBlock { language: Some(language), text } if language == "ts" && text.contains("const x = 1;")
+    ));
+
+    let comment = &iss.comments[0];
+    assert!(matches!(comment.blocks.first(), Some(Block::Heading { level: 4, .. })));
+    let Block::Paragraph { spans } = &comment.blocks[1] else {
+        panic!("ожидался абзац комментария: {:?}", comment.blocks);
+    };
+    assert!(spans.iter().any(|s| s.text == "plural.ts" && s.marks.iter().any(|m| m == "code")));
+    assert!(spans.iter().any(|s| s.text == "важно" && s.marks.iter().any(|m| m == "strong")));
+}
+
 fn base64_decode(s: &str) -> Vec<u8> {
     const T: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = Vec::new();

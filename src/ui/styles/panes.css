@@ -1566,3 +1566,50 @@
   display: none;
 }
 
+/* --- ресайз между списком и карточкой; при свёрнутом сайдбаре растёт список --- */
+.app {
+  grid-template-columns: 232px minmax(300px, 1fr) 6px var(--detail-w, 560px);
+}
+.app.mode-board,
+.app.mode-matrix {
+  grid-template-columns: 250px minmax(0, 1fr) 6px var(--detail-w, 560px);
+}
+@media (max-width: 1180px) {
+  .app {
+    grid-template-columns: 210px minmax(280px, 1fr) 6px var(--detail-w, 560px);
+  }
+}
+.app.collapsed {
+  grid-template-columns: 60px minmax(300px, 1fr) 6px var(--detail-w, 560px);
+}
+.splitter {
+  position: relative;
+  width: 6px;
+  flex: none;
+  cursor: col-resize;
+  background: var(--line2);
+  touch-action: none;
+}
+.splitter::after {
+  content: "";
+  position: absolute;
+  inset: 0 -3px;
+}
+.splitter:hover,
+.splitter:focus-visible {
+  background: #4a4a56;
+  outline: none;
+}
+.splitter:focus-visible {
+  box-shadow: inset 0 0 0 1px #fff;
+}
+.ev .what .desc-body {
+  display: inline;
+}
+.ev .what .desc-p-inline {
+  display: inline;
+}
+.ev .what .desc-p-inline + .desc-p-inline {
+  margin-left: 0.35em;
+}
+

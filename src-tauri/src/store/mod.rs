@@ -30,6 +30,8 @@ pub struct TaskFilter {
     pub jira_project: Option<String>,
     pub board: Option<String>,
     pub query: Option<String>,
+    /// `Some(false)` — скрыть done. `None` — не фильтровать (обратная совместимость).
+    pub include_done: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
@@ -68,6 +70,8 @@ pub struct EventRow {
     pub to_value: Option<String>,
     pub author: Option<String>,
     pub at: String,
+    /// Разметка комментария; пусто у событий статуса/исполнителя.
+    pub blocks: Vec<Block>,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
@@ -128,6 +132,16 @@ impl Store {
         if has_description_blocks == 0 {
             conn.execute_batch(
                 "ALTER TABLE task ADD COLUMN description_blocks TEXT NOT NULL DEFAULT '[]'",
+            )?;
+        }
+        let has_event_blocks: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('event') WHERE name = 'blocks_json'",
+            [],
+            |r| r.get(0),
+        )?;
+        if has_event_blocks == 0 {
+            conn.execute_batch(
+                "ALTER TABLE event ADD COLUMN blocks_json TEXT NOT NULL DEFAULT '[]'",
             )?;
         }
         Ok(Store { conn })
@@ -196,10 +210,12 @@ impl Store {
         self.conn
             .execute("DELETE FROM event WHERE task_id = ?1 AND kind = 'comment'", params![task_id])?;
         for c in comments {
+            let blocks_json =
+                serde_json::to_string(&c.blocks).unwrap_or_else(|_| "[]".into());
             self.conn.execute(
-                "INSERT INTO event (task_id, kind, from_value, to_value, author, at)
-                 VALUES (?1, 'comment', NULL, ?2, ?3, ?4)",
-                params![task_id, c.body, c.author, c.created],
+                "INSERT INTO event (task_id, kind, from_value, to_value, author, at, blocks_json)
+                 VALUES (?1, 'comment', NULL, ?2, ?3, ?4, ?5)",
+                params![task_id, c.body, c.author, c.created, blocks_json],
             )?;
         }
         Ok(())
@@ -239,6 +255,9 @@ impl Store {
             let like = format!("%{}%", q.to_lowercase());
             args.push(like.clone().into());
             args.push(like.into());
+        }
+        if filter.include_done == Some(false) {
+            sql.push_str(" AND t.status_category <> 'done'");
         }
         sql.push_str(" ORDER BY t.updated_at DESC");
 
@@ -371,16 +390,26 @@ impl Store {
         let (fields, names) = parse_fields_json(&fields_json);
 
         let mut ev = self.conn.prepare(
-            "SELECT kind, from_value, to_value, author, at FROM event WHERE task_id = ?1 ORDER BY at",
+            "SELECT kind, from_value, to_value, author, at, blocks_json FROM event WHERE task_id = ?1 ORDER BY at",
         )?;
         let events = ev
             .query_map(params![task_id], |r| {
+                let to_value: Option<String> = r.get(2)?;
+                let blocks_json: String = r.get(5)?;
+                let mut blocks: Vec<Block> =
+                    serde_json::from_str(&blocks_json).unwrap_or_default();
+                if blocks.is_empty() {
+                    if let Some(text) = &to_value {
+                        blocks = crate::jira::blocks_from_plain(text);
+                    }
+                }
                 Ok(EventRow {
                     kind: r.get(0)?,
                     from_value: r.get(1)?,
-                    to_value: r.get(2)?,
+                    to_value,
                     author: r.get(3)?,
                     at: r.get(4)?,
+                    blocks,
                 })
             })?
             .collect::<std::result::Result<Vec<_>, _>>()?;

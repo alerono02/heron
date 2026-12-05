@@ -1,0 +1,23 @@
+{
+  "key": "PROJ-77",
+  "id": "30003",
+  "fields": {
+    "summary": "Wiki-описание Data Center",
+    "status": { "name": "In Progress", "statusCategory": { "key": "indeterminate" } },
+    "description": "h3. Контекст\n\nТекст с *жирным* и [ссылкой|https://example.com/doc].\n\n* первый пункт\n* второй пункт\n\n{code:ts}\nconst x = 1;\n{code}",
+    "updated": "2026-12-05T10:00:00.000+0300",
+    "assignee": { "displayName": "Александр Рыбаков" },
+    "reporter": { "displayName": "Игорь Лебедев" },
+    "parent": null,
+    "comment": {
+      "comments": [
+        {
+          "id": "11",
+          "author": { "displayName": "Игорь" },
+          "body": "h4. Проверка\n\nСмотри {{plural.ts}} и *важно*.",
+          "created": "2026-12-04T12:00:00.000+0300"
+        }
+      ]
+    }
+  }
+}

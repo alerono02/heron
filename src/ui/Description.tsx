@@ -46,13 +46,23 @@ function Inline({ spans }: { spans: TextSpan[] }) {
   );
 }
 
-function Blocks({ blocks }: { blocks: DescriptionBlock[] }) {
+function Blocks({
+  blocks,
+  inline = false,
+}: {
+  blocks: DescriptionBlock[];
+  inline?: boolean;
+}) {
   return (
     <>
       {blocks.map((block, i) => {
         switch (block.type) {
           case "paragraph":
-            return (
+            return inline ? (
+              <span className="desc-p-inline" key={i}>
+                <Inline spans={block.spans} />
+              </span>
+            ) : (
               <p key={i}>
                 <Inline spans={block.spans} />
               </p>
@@ -137,10 +147,16 @@ export function plainBlocks(text: string): DescriptionBlock[] {
     }));
 }
 
-export default function Description({ blocks }: { blocks: DescriptionBlock[] }) {
+export default function Description({
+  blocks,
+  inline = false,
+}: {
+  blocks: DescriptionBlock[];
+  inline?: boolean;
+}) {
   return (
     <div className="desc-body">
-      <Blocks blocks={blocks} />
+      <Blocks blocks={blocks} inline={inline} />
     </div>
   );
 }

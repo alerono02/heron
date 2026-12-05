@@ -1,4 +1,4 @@
-use heron_lib::jira::{Block, JiraIssue, Span};
+use heron_lib::jira::{Block, Comment, JiraIssue, Span};
 use heron_lib::store::{LinkRow, Store, TaskFilter};
 use std::collections::BTreeMap;
 
@@ -272,4 +272,64 @@ fn links_to_removed_boards_are_pruned() {
     s.prune_board_links(&["plavno-dev".into()]).unwrap();
     let rows = s.list_tasks(TaskFilter::default()).unwrap();
     assert_eq!(rows[0].boards, vec!["plavno-dev".to_string()]);
+}
+
+#[test]
+fn comment_blocks_survive_store_roundtrip() {
+    let s = Store::open_in_memory().unwrap();
+    let mut task = issue("ABC-12", "In Progress", "progress");
+    task.comments = vec![Comment {
+        id: "1".into(),
+        author: "Марина".into(),
+        body: "Проверь *важно*".into(),
+        blocks: vec![Block::Paragraph {
+            spans: vec![
+                Span {
+                    text: "Проверь ".into(),
+                    marks: Vec::new(),
+                    href: None,
+                },
+                Span {
+                    text: "важно".into(),
+                    marks: vec!["strong".into()],
+                    href: None,
+                },
+            ],
+        }],
+        created: "2026-12-04T12:00:00.000+0300".into(),
+    }];
+    s.upsert_task("abc", &task, true).unwrap();
+
+    let detail = s.get_task("abc:ABC-12").unwrap().unwrap();
+    let event = detail
+        .events
+        .iter()
+        .find(|e| e.kind == "comment")
+        .expect("comment event");
+    assert_eq!(event.blocks.len(), 1);
+    assert!(matches!(event.blocks[0], Block::Paragraph { .. }));
+}
+
+#[test]
+fn hidden_done_tasks_are_filtered() {
+    let s = Store::open_in_memory().unwrap();
+    s.upsert_task("abc", &issue("ABC-13", "Done", "done"), true).unwrap();
+    s.upsert_task("abc", &issue("ABC-14", "To Do", "todo"), true).unwrap();
+
+    let active = s
+        .list_tasks(TaskFilter {
+            include_done: Some(false),
+            ..TaskFilter::default()
+        })
+        .unwrap();
+    assert_eq!(active.len(), 1);
+    assert_eq!(active[0].key, "ABC-14");
+
+    let all = s
+        .list_tasks(TaskFilter {
+            include_done: Some(true),
+            ..TaskFilter::default()
+        })
+        .unwrap();
+    assert_eq!(all.len(), 2);
 }
