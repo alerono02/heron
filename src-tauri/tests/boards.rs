@@ -24,6 +24,7 @@ fn project(boards: usize) -> ProjectConfig {
                 jira_project: Some("ABC".into()),
             })
             .collect(),
+        subprojects: Vec::new(),
     }
 }
 

@@ -3,7 +3,7 @@ import { type DigestItem, type ProjectConfig, type TaskRow, getDigest, getSettin
 import DetailPane from "./ui/DetailPane";
 import Digest from "./ui/Digest";
 import { BoardView, MatrixView } from "./ui/views";
-import ListPane, { projectColor } from "./ui/ListPane";
+import ListPane, { jiraColor, jiraLabel, projectColor } from "./ui/ListPane";
 import Mark from "./ui/Mark";
 import SettingsSheet from "./ui/SettingsSheet";
 import "./ui/styles/tokens.css";
@@ -93,6 +93,17 @@ export default function App() {
   }, [load]);
 
   const projectList = useMemo(() => Object.values(projectMeta), [projectMeta]);
+  // какие доски (проекты Jira) встречаются у каждой компании
+  const knownBoards = useMemo(() => {
+    const map: Record<string, string[]> = {};
+    allRows.forEach((r) => {
+      const key = r.jira_project || r.project_id;
+      const list = (map[r.project_id] ??= []);
+      if (!list.includes(key)) list.push(key);
+    });
+    Object.values(map).forEach((list) => list.sort());
+    return map;
+  }, [allRows]);
 
   // Подключение — зонтик, внутри него проекты Jira (PLAVNO / OIL / PH).
   const tree = useMemo(() => {
@@ -218,8 +229,8 @@ export default function App() {
                         setShowReview(false);
                       }}
                     >
-                      <span className="dot" style={{ background: projectColor(jp) }} />
-                      <span>{jp}</span>
+                      <span className="dot" style={{ background: jiraColor(jp, projectList) }} />
+                      <span>{jiraLabel(jp, projectList)}</span>
                       <span className="count">{count}</span>
                     </button>
                   ))}
@@ -305,6 +316,7 @@ export default function App() {
 
       {settingsOpen && (
         <SettingsSheet
+          knownBoards={knownBoards}
           onToast={notify}
           onSync={sync}
           onClose={() => {

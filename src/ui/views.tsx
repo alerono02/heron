@@ -1,5 +1,5 @@
 import type { BoardInfo, TaskRow } from "../api";
-import { projectColor } from "./ListPane";
+import { jiraColor, jiraLabel } from "./ListPane";
 
 type Projects = { id: string; color?: string | null }[];
 
@@ -64,7 +64,7 @@ function Card({
     <button className={`kcard ${row.id === selected ? "on" : ""}`} onClick={() => onSelect(row.id)}>
       <span
         className="kcard-key"
-        style={{ color: projectColor(row.jira_project || row.project_id, projects) }}
+        style={{ color: jiraColor(row.jira_project || row.project_id, projects) }}
       >
         {row.key}
       </span>
@@ -164,7 +164,12 @@ export function MatrixView({
         return acc;
       }, {}),
     )) {
-      lines.push({ id: project, name: project, project, cells: groupByStatus(items) });
+      lines.push({
+        id: project,
+        name: jiraLabel(project, projects),
+        project,
+        cells: groupByStatus(items),
+      });
     }
   }
   const byProject = lines;
@@ -185,7 +190,7 @@ export function MatrixView({
       {byProject.map((r) => (
         <div className="mrow" key={r.id}>
           <div className="mrh">
-            <span className="dot" style={{ background: projectColor(r.project, projects) }} />
+            <span className="dot" style={{ background: jiraColor(r.project, projects) }} />
             <span className="mrh-text">
               {r.name !== r.project && <span className="p">{r.project}</span>}
               <span className="mrh-name">{r.name}</span>

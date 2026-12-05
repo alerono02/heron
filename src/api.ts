@@ -176,6 +176,8 @@ export interface ProjectConfig {
   email: string | null;
   jql: string;
   repos: RepoConfig[];
+  /** Подписи и цвета досок (проектов Jira) внутри компании. */
+  subprojects?: { key: string; name?: string | null; color?: string | null }[];
   boards: {
     id: string;
     name: string;
@@ -196,7 +198,7 @@ const demoSettings: Settings = {
   projects: [
     {
       id: "PLAVNO",
-      name: "PLAVNO",
+      name: "Плавно",
       base_url: "https://jira.plvn.cc",
       auth: "dc",
       email: null,
@@ -224,6 +226,11 @@ const demoSettings: Settings = {
           color: "#e08cb0",
           jira_project: "PH",
         },
+      ],
+      subprojects: [
+        { key: "PLAVNO", name: "PLAVNO", color: "#6fc2bd" },
+        { key: "OIL", name: "OIL", color: "#6fd39a" },
+        { key: "PH", name: "PH", color: "#e08cb0" },
       ],
       mr_base_url: "https://git.plvn.cc",
       color: "#6fc2bd",

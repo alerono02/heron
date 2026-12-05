@@ -69,10 +69,13 @@ export default function SettingsSheet({
   onClose,
   onSync,
   onToast,
+  knownBoards = {},
 }: {
   onClose: () => void;
   onSync?: () => void;
   onToast?: (text: string) => void;
+  /** Ключи проектов Jira по компаниям (id подключения → ключи). */
+  knownBoards?: Record<string, string[]>;
 }) {
   const [tab, setTab] = useState<Tab>("projects");
   const [settings, setSettings] = useState<Settings>({ projects: [] });
@@ -122,15 +125,51 @@ export default function SettingsSheet({
 
   const repo = (p: ProjectConfig) => p.repos[0] ?? { path: "", integration_branch: "develop" };
 
+  const boardKeys = (p: ProjectConfig) =>
+    [...new Set([...(p.subprojects ?? []).map((s) => s.key), ...(knownBoards[p.id] ?? [])])].filter(
+      Boolean,
+    );
+
+  const setBoard = (
+    i: number,
+    key: string,
+    patch: { name?: string | null; color?: string | null },
+  ) =>
+    update(i, {
+      subprojects: (settings.projects[i].subprojects ?? []).some((s) => s.key === key)
+        ? (settings.projects[i].subprojects ?? []).map((s) =>
+            s.key === key ? { ...s, ...patch } : s,
+          )
+        : [...(settings.projects[i].subprojects ?? []), { key, ...patch }],
+    });
+
+  const boardName = (p: ProjectConfig) =>
+    (p.subprojects ?? [])
+      .map((s) => s.name || s.key)
+      .concat((knownBoards[p.id] ?? []).filter((k) => !(p.subprojects ?? []).some((s) => s.key === k)))
+      .join(" · ");
+
   const submit = async () => {
     setError(null);
     setSaved(false);
     try {
-      for (const p of settings.projects) {
+      const slug = (raw: string) =>
+        raw
+          .toLowerCase()
+          .replace(/[^a-zа-я0-9]+/gi, "-")
+          .replace(/^-|-$/g, "");
+      const filled: Settings = {
+        projects: settings.projects.map((p, i) => ({
+          ...p,
+          id: p.id || slug(p.name) || `company-${i + 1}`,
+        })),
+      };
+      for (const p of filled.projects) {
         const token = tokens[p.id];
         if (token) await setToken(p.id, token);
       }
-      await saveSettings(settings);
+      await saveSettings(filled);
+      setSettings(filled);
       localStorage.setItem("heron.ai", JSON.stringify(ai));
       localStorage.setItem("heron.aiPerms", JSON.stringify(perms));
       localStorage.setItem("heron.notify", JSON.stringify(notify));
@@ -225,6 +264,9 @@ export default function SettingsSheet({
                     </div>
                     <div className="meta">
                       <span>
+                        <span className="k">Доски</span> {boardName(p) || "ещё не найдены"}
+                      </span>
+                      <span>
                         <span className="k">Токен</span>{" "}
                         {present[p.id] ? <span className="ok">есть</span> : "нет"}
                       </span>
@@ -246,21 +288,12 @@ export default function SettingsSheet({
                     {open[p.id] && (
                       <div className="card-edit">
                         <div className="row-line">
-                          <span className="lbl">Название</span>
+                          <span className="lbl">Компания</span>
                           <input
-                            aria-label="Название"
+                            aria-label="Компания"
                             value={p.name}
                             onChange={(e) => update(i, { name: e.target.value })}
-                            placeholder="PLAVNO"
-                          />
-                        </div>
-                        <div className="row-line">
-                          <span className="lbl">ID</span>
-                          <input
-                            aria-label="ID проекта"
-                            value={p.id}
-                            onChange={(e) => update(i, { id: e.target.value })}
-                            placeholder="plavno"
+                            placeholder="Плавно"
                           />
                         </div>
                         <div className="row-line">
@@ -326,6 +359,43 @@ export default function SettingsSheet({
                             placeholder={present[p.id] ? "•••••••• (оставь пустым)" : "вставь токен"}
                           />
                         </div>
+
+                        <div className="set-h sub">Доски</div>
+                        {boardKeys(p).length === 0 && (
+                          <div className="set-note tight">
+                            Доски появятся после первой синхронизации — это проекты Jira, которые
+                            встречаются в задачах.
+                          </div>
+                        )}
+                        {boardKeys(p).map((key) => {
+                          const sub = (p.subprojects ?? []).find((s) => s.key === key);
+                          return (
+                            <div className="sub-row" key={key}>
+                              <span className="mono sub-key">{key}</span>
+                              <input
+                                aria-label={`Название доски ${key}`}
+                                value={sub?.name ?? ""}
+                                placeholder={key}
+                                onChange={(e) => setBoard(i, key, { name: e.target.value || null })}
+                              />
+                              <span className="sub-swatches">
+                                {COLORS.map((c) => (
+                                  <button
+                                    key={c}
+                                    className={`sw small${sub?.color === c ? " on" : ""}`}
+                                    style={{ background: c }}
+                                    aria-label={`Цвет доски ${key}: ${c}`}
+                                    aria-pressed={sub?.color === c}
+                                    onClick={() => {
+                                      setBoard(i, key, { color: c });
+                                      onToast?.(`Цвет ${key} → ${c}`);
+                                    }}
+                                  />
+                                ))}
+                              </span>
+                            </div>
+                          );
+                        })}
 
                         {present[p.id] && (
                           <button

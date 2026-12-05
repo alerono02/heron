@@ -8,6 +8,30 @@ export function formatMeta(row: TaskRow): string {
 
 const COLORS = ["#6fc2bd", "#c39bf0", "#8fa3b8", "#d7b06a", "#9fb4d8"];
 
+export type ProjectLike = {
+  id: string;
+  color?: string | null;
+  subprojects?: { key: string; name?: string | null; color?: string | null }[];
+};
+type Subprojects = ProjectLike[];
+
+/** Как показывать доску: имя из настроек компании или ключ Jira. */
+export function jiraLabel(key: string, projects: Subprojects = []) {
+  for (const p of projects) {
+    const sub = p.subprojects?.find((s) => s.key === key);
+    if (sub?.name) return sub.name;
+  }
+  return key;
+}
+
+export function jiraColor(key: string, projects: Subprojects = []) {
+  for (const p of projects) {
+    const sub = p.subprojects?.find((s) => s.key === key);
+    if (sub?.color) return sub.color;
+  }
+  return projectColor(key);
+}
+
 export function projectColor(id: string, projects: { id: string; color?: string | null }[] = []) {
   const configured = projects.find((p) => p.id === id)?.color;
   if (configured) return configured;
@@ -45,7 +69,7 @@ export default function ListPane({
   rows: TaskRow[];
   selected: string | null;
   onSelect: (id: string) => void;
-  projects?: { id: string; color?: string | null }[];
+  projects?: ProjectLike[];
 }) {
   if (!rows.length) {
     return (
@@ -61,7 +85,7 @@ export default function ListPane({
       {group(rows).map(([project, items]) => (
         <div key={project}>
           <div className="grp">
-            <span>{project}</span>
+            <span>{jiraLabel(project, projects)}</span>
             <span className="count">{items.length}</span>
           </div>
           {items.map((row) => (
@@ -73,7 +97,9 @@ export default function ListPane({
               <span className="row-top">
                 <span
                   className="k"
-                  style={{ color: projectColor(row.jira_project || row.project_id, projects) }}
+                  style={{
+                    color: jiraColor(row.jira_project || row.project_id, projects),
+                  }}
                 >
                   {row.key}
                 </span>

@@ -14,6 +14,7 @@ fn cfg() -> ProjectConfig {
         repos: Vec::new(),
         mr_base_url: None,
         boards: Vec::new(),
+        subprojects: Vec::new(),
         color: None,
     }
 }

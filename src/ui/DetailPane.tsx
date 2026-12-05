@@ -8,7 +8,7 @@ import {
 } from "../api";
 import Composer from "./Composer";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { projectColor } from "./ListPane";
+import { jiraColor, jiraLabel } from "./ListPane";
 
 const LABELS: Record<string, string> = {
   issuetype: "Тип",
@@ -106,12 +106,12 @@ export default function DetailPane({
         <div className="crumb">
           <span
             className="k"
-            style={{ color: projectColor(row.jira_project || row.project_id, projects) }}
+            style={{ color: jiraColor(row.jira_project || row.project_id, projects) }}
           >
             {row.key}
           </span>
           <span className="sep">·</span>
-          <span>{row.jira_project || row.project_id}</span>
+          <span>{jiraLabel(row.jira_project || row.project_id, projects)}</span>
           <span style={{ flex: 1 }} />
           {baseUrl && (
             <button

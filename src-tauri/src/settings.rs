@@ -20,6 +20,16 @@ fn default_integration_branch() -> String {
     "develop".to_string()
 }
 
+/// Как показывать доску (проект Jira) в сайдбаре: имя и цвет можно переопределить.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SubprojectConfig {
+    pub key: String,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub color: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BoardConfig {
     pub id: String,
@@ -68,6 +78,9 @@ pub struct ProjectConfig {
     pub mr_base_url: Option<String>,
     #[serde(default)]
     pub boards: Vec<BoardConfig>,
+    /// Подписи и цвета досок (проектов Jira) внутри компании.
+    #[serde(default)]
+    pub subprojects: Vec<SubprojectConfig>,
     #[serde(default)]
     pub color: Option<String>,
 }
