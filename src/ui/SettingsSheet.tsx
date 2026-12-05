@@ -1,0 +1,193 @@
+import { useEffect, useState } from "react";
+import {
+  type AuthMode,
+  type ProjectConfig,
+  type Settings,
+  clearToken,
+  getSettings,
+  saveSettings,
+  setToken,
+  tokenPresent,
+} from "../api";
+
+const blank = (): ProjectConfig => ({
+  id: "",
+  name: "",
+  base_url: "https://",
+  auth: "cloud",
+  email: "",
+  jql: "assignee = currentUser()",
+  repos: [],
+});
+
+export default function SettingsSheet({ onClose }: { onClose: () => void }) {
+  const [settings, setSettings] = useState<Settings>({ projects: [] });
+  const [tokens, setTokens] = useState<Record<string, string>>({});
+  const [present, setPresent] = useState<Record<string, boolean>>({});
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    getSettings()
+      .then(setSettings)
+      .catch((e) => setError(String(e)));
+  }, []);
+
+  useEffect(() => {
+    settings.projects.forEach((p) => {
+      if (!p.id) return;
+      tokenPresent(p.id)
+        .then((ok) => setPresent((prev) => ({ ...prev, [p.id]: ok })))
+        .catch(() => {});
+    });
+  }, [settings.projects]);
+
+  const update = (index: number, patch: Partial<ProjectConfig>) =>
+    setSettings((s) => ({
+      ...s,
+      projects: s.projects.map((p, i) => (i === index ? { ...p, ...patch } : p)),
+    }));
+
+  const submit = async () => {
+    setError(null);
+    setSaved(false);
+    try {
+      for (const p of settings.projects) {
+        const token = tokens[p.id];
+        if (token) await setToken(p.id, token);
+      }
+      await saveSettings(settings);
+      setTokens({});
+      setSaved(true);
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet" onClick={(e) => e.stopPropagation()}>
+        <header className="sheet-head">
+          <div className="sheet-title">Проекты</div>
+          <button onClick={onClose}>Закрыть</button>
+        </header>
+
+        <div className="sheet-body">
+          {settings.projects.map((p, i) => (
+            <div className="project-card" key={i}>
+              <div className="grid2">
+                <label>
+                  Название
+                  <input
+                    value={p.name}
+                    onChange={(e) => update(i, { name: e.target.value })}
+                    placeholder="ABC · Payments"
+                  />
+                </label>
+                <label>
+                  ID (латиницей)
+                  <input
+                    value={p.id}
+                    onChange={(e) => update(i, { id: e.target.value })}
+                    placeholder="abc"
+                  />
+                </label>
+              </div>
+              <label>
+                Адрес Jira
+                <input
+                  value={p.base_url}
+                  onChange={(e) => update(i, { base_url: e.target.value })}
+                  placeholder="https://abc.atlassian.net"
+                />
+              </label>
+              <div className="grid2">
+                <label>
+                  Авторизация
+                  <select
+                    value={p.auth}
+                    onChange={(e) => update(i, { auth: e.target.value as AuthMode })}
+                  >
+                    <option value="cloud">Jira Cloud (email + API-токен)</option>
+                    <option value="dc">Data Center (PAT)</option>
+                  </select>
+                </label>
+                {p.auth === "cloud" && (
+                  <label>
+                    Email
+                    <input
+                      value={p.email ?? ""}
+                      onChange={(e) => update(i, { email: e.target.value })}
+                      placeholder="me@example.com"
+                    />
+                  </label>
+                )}
+              </div>
+              <label>
+                JQL
+                <input
+                  value={p.jql}
+                  onChange={(e) => update(i, { jql: e.target.value })}
+                  placeholder="project = ABC AND assignee = currentUser()"
+                />
+              </label>
+              <label>
+                Токен {present[p.id] ? "· уже в Keychain" : ""}
+                <input
+                  type="password"
+                  value={tokens[p.id] ?? ""}
+                  onChange={(e) =>
+                    setTokens((t) => ({ ...t, [p.id]: e.target.value }))
+                  }
+                  placeholder={present[p.id] ? "•••••••• (оставь пустым, чтобы не менять)" : "вставь токен"}
+                />
+              </label>
+              <div className="row-actions">
+                {present[p.id] && (
+                  <button
+                    onClick={async () => {
+                      await clearToken(p.id);
+                      setPresent((prev) => ({ ...prev, [p.id]: false }));
+                    }}
+                  >
+                    Удалить токен
+                  </button>
+                )}
+                <button
+                  onClick={() =>
+                    setSettings((s) => ({
+                      ...s,
+                      projects: s.projects.filter((_, k) => k !== i),
+                    }))
+                  }
+                >
+                  Удалить проект
+                </button>
+              </div>
+            </div>
+          ))}
+
+          <button
+            className="add-project"
+            onClick={() =>
+              setSettings((s) => ({
+                ...s,
+                projects: [...s.projects, blank()],
+              }))
+            }
+          >
+            + Добавить проект
+          </button>
+        </div>
+
+        <footer className="sheet-foot">
+          {error && <span className="err">{error}</span>}
+          {saved && !error && <span className="ok">Сохранено</span>}
+          <button className="primary" onClick={submit}>
+            Сохранить
+          </button>
+        </footer>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,128 @@
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum AuthMode {
+    #[serde(rename = "cloud")]
+    Cloud,
+    #[serde(rename = "dc")]
+    DataCenter,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RepoConfig {
+    pub path: PathBuf,
+    #[serde(default = "default_integration_branch")]
+    pub integration_branch: String,
+}
+
+fn default_integration_branch() -> String {
+    "develop".to_string()
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ProjectConfig {
+    pub id: String,
+    pub name: String,
+    pub base_url: String,
+    pub auth: AuthMode,
+    #[serde(default)]
+    pub email: Option<String>,
+    pub jql: String,
+    #[serde(default)]
+    pub repos: Vec<RepoConfig>,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum SettingsError {
+    #[error("Адрес Jira должен начинаться с https:// — сейчас [{0}]")]
+    NotHttps(String),
+    #[error("Пустой JQL у проекта [{0}]")]
+    EmptyJql(String),
+    #[error("Для Jira Cloud нужен email — без него basic auth не соберётся")]
+    EmailRequired,
+    #[error("Проект с id [{0}] уже есть")]
+    DuplicateId(String),
+    #[error("Не удалось прочитать настройки: {0}")]
+    Io(String),
+    #[error("Настройки повреждены: {0}")]
+    Parse(String),
+}
+
+pub type Result<T> = std::result::Result<T, SettingsError>;
+
+impl ProjectConfig {
+    pub fn validate(&self) -> Result<()> {
+        if !self.base_url.starts_with("https://") {
+            return Err(SettingsError::NotHttps(self.base_url.clone()));
+        }
+        if self.jql.trim().is_empty() {
+            return Err(SettingsError::EmptyJql(self.id.clone()));
+        }
+        if self.auth == AuthMode::Cloud {
+            match self.email.as_deref() {
+                Some(e) if e.contains('@') => {}
+                _ => return Err(SettingsError::EmailRequired),
+            }
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Settings {
+    #[serde(default)]
+    pub projects: Vec<ProjectConfig>,
+}
+
+impl Settings {
+    pub fn validate(&self) -> Result<()> {
+        let mut seen = std::collections::HashSet::new();
+        for p in &self.projects {
+            p.validate()?;
+            if !seen.insert(p.id.clone()) {
+                return Err(SettingsError::DuplicateId(p.id.clone()));
+            }
+        }
+        Ok(())
+    }
+
+    pub fn path() -> PathBuf {
+        dirs::data_dir()
+            .unwrap_or_else(|| PathBuf::from("."))
+            .join("Heron")
+            .join("settings.json")
+    }
+
+    pub fn load() -> Result<Settings> {
+        let path = Self::path();
+        if !path.exists() {
+            return Ok(Settings::default());
+        }
+        let raw = std::fs::read_to_string(&path).map_err(|e| SettingsError::Io(e.to_string()))?;
+        serde_json::from_str(&raw).map_err(|e| SettingsError::Parse(e.to_string()))
+    }
+
+    pub fn save(&self) -> Result<()> {
+        self.validate()?;
+        let path = Self::path();
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| SettingsError::Io(e.to_string()))?;
+        }
+        let json = serde_json::to_string_pretty(self).map_err(|e| SettingsError::Parse(e.to_string()))?;
+        let tmp = path.with_extension("json.tmp");
+        std::fs::write(&tmp, json).map_err(|e| SettingsError::Io(e.to_string()))?;
+        std::fs::rename(&tmp, &path).map_err(|e| SettingsError::Io(e.to_string()))?;
+        restrict_permissions(&path);
+        Ok(())
+    }
+}
+
+#[cfg(unix)]
+fn restrict_permissions(path: &std::path::Path) {
+    use std::os::unix::fs::PermissionsExt;
+    let _ = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600));
+}
+
+#[cfg(not(unix))]
+fn restrict_permissions(_path: &std::path::Path) {}

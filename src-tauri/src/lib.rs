@@ -1,5 +1,10 @@
 use tauri::menu::{Menu, MenuItem};
 use tauri::Manager;
+
+pub mod commands;
+pub mod secrets;
+pub mod settings;
+
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 
 fn show_main(app: &tauri::AppHandle) {
@@ -13,6 +18,14 @@ fn show_main(app: &tauri::AppHandle) {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![
+            commands::settings_get,
+            commands::settings_save,
+            commands::token_set,
+            commands::token_clear,
+            commands::token_present,
+            commands::project_validate
+        ])
         .setup(|app| {
             let quit = MenuItem::with_id(app, "quit", "Выйти из Heron", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&quit])?;
