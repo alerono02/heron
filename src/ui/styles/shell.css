@@ -688,3 +688,41 @@ select:focus {
   padding: 4px 0 12px;
   justify-content: center;
 }
+
+/* --- единая левая линия и ритм --- */
+.sidebar .side-nav,
+.sidebar .side-section,
+.sidebar .side-foot {
+  padding-left: 12px;
+  padding-right: 12px;
+}
+.sidebar .nav-item {
+  padding: 0 10px;
+}
+.sidebar .side-head {
+  padding-left: 10px;
+  padding-bottom: 4px;
+}
+.sidebar .primary-action {
+  margin: 0 12px 10px;
+}
+.sidebar .brand {
+  padding: 2px 12px 12px;
+}
+.sidebar .side-nav {
+  padding-bottom: 2px;
+}
+.nav-item.toggle.on {
+  background: none;
+  color: var(--t1);
+}
+.nav-item.toggle.on svg {
+  color: #7ad3a4;
+}
+.nav-item.toggle:not(.on) svg {
+  color: var(--t4);
+}
+.nav-item.on svg.mark,
+.nav-item svg {
+  flex: none;
+}

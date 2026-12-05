@@ -115,7 +115,7 @@ export default function App() {
 
         <nav className="side-nav">
           <button
-            className={`nav-item ${onlyMine ? "on" : ""}`}
+            className={`nav-item toggle ${onlyMine ? "on" : ""}`}
             onClick={() => setOnlyMine((v) => !v)}
             title="Только мои задачи"
           >
