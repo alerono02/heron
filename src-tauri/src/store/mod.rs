@@ -300,6 +300,46 @@ impl Store {
 
     /// Сколько задач в каждой доске. Считается по снимку, чтобы сайдбар
     /// не ходил в Jira на каждую отрисовку.
+    /// Чужие MR в интеграционную ветку — то, что ждёт моего ревью.
+    pub fn review_tasks(&self) -> Result<Vec<TaskRow>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT t.id, t.jira_key, t.project_id, t.summary, t.status, t.status_category,
+                    t.updated_at, t.is_mine,
+                    (SELECT COUNT(*) FROM link l WHERE l.task_id = t.id AND l.kind = 'branch'),
+                    (SELECT l.reference FROM link l WHERE l.task_id = t.id AND l.kind = 'mr' LIMIT 1)
+             FROM task t
+             WHERE t.is_mine = 0
+               AND EXISTS (SELECT 1 FROM link l WHERE l.task_id = t.id AND l.kind = 'mr')
+             ORDER BY t.updated_at DESC",
+        )?;
+        let rows = stmt
+            .query_map([], |r| {
+                let mr: Option<String> = r.get(9)?;
+                let (mr_num, mr_target) = match mr {
+                    Some(spec) => {
+                        let mut parts = spec.splitn(2, ' ');
+                        (parts.next().map(str::to_string), parts.next().map(str::to_string))
+                    }
+                    None => (None, None),
+                };
+                Ok(TaskRow {
+                    id: r.get(0)?,
+                    key: r.get(1)?,
+                    project_id: r.get(2)?,
+                    title: r.get(3)?,
+                    status: r.get(4)?,
+                    status_category: r.get(5)?,
+                    updated: r.get(6)?,
+                    is_mine: r.get::<_, i64>(7)? == 1,
+                    has_branch: r.get::<_, i64>(8)? > 0,
+                    mr_num,
+                    mr_target,
+                })
+            })?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+
     pub fn board_counts(&self, mine_only: bool) -> Result<Vec<(String, usize)>> {
         let sql = if mine_only {
             "SELECT tb.board_id, COUNT(*) FROM task_board tb

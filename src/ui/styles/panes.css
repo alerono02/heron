@@ -550,3 +550,7 @@
 .mrh .count { color: var(--t4); font-size: 10.5px; }
 .mcell { padding: 4px; display: flex; flex-direction: column; gap: 5px; border-left: 1px solid var(--line2); }
 .mtot .mrh { color: var(--t1); font-weight: 600; }
+.nav-item.sub { padding-left: 26px; font-size: 12.5px; color: var(--t3); }
+.nav-item.sub.on { color: var(--t1); }
+.ghost { margin-left: auto; margin-right: 8px; font-size: 11.5px; color: var(--t2); border: 1px solid var(--line); border-radius: 6px; padding: 3px 9px; }
+.ghost:hover { color: var(--t1); }

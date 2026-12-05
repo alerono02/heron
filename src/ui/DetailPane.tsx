@@ -7,6 +7,7 @@ import {
   taskTransitions,
 } from "../api";
 import Composer from "./Composer";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { projectColor } from "./ListPane";
 
 const LABELS: Record<string, string> = {
@@ -33,7 +34,7 @@ export function fieldsToRows(fields: [string, string][]) {
 
 const label = (k: string) => LABELS[k] ?? k.replace(/^customfield_\d+$/, "Поле Jira");
 
-export default function DetailPane({ taskId }: { taskId: string | null }) {
+export default function DetailPane({ taskId, baseUrl = "" }: { taskId: string | null; baseUrl?: string }) {
   const [detail, setDetail] = useState<TaskDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [transitions, setTransitions] = useState<Transition[]>([]);
@@ -63,6 +64,7 @@ export default function DetailPane({ taskId }: { taskId: string | null }) {
   if (!detail) return <div className="pane-body">Загрузка…</div>;
 
   const row = detail.row;
+
   const comments = detail.events.filter((e) => e.kind === "comment");
   const links = detail.links;
   const [left, right] = fieldsToRows(detail.fields);
@@ -80,6 +82,15 @@ export default function DetailPane({ taskId }: { taskId: string | null }) {
           <span className="sep">·</span>
           <span>{row.project_id}</span>
           <span style={{ flex: 1 }} />
+          {baseUrl && (
+            <button
+              className="ghost"
+              onClick={() => openUrl(`${baseUrl.replace(/\/$/, "")}/browse/${row.key}`).catch(() => {})}
+              title="Открыть в Jira"
+            >
+              Открыть в Jira
+            </button>
+          )}
           <div className="status-wrap">
             <button
               className={`stbtn st-${row.status_category}`}

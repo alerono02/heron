@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { type DigestItem, type TaskRow, getDigest, listTasks, syncNow } from "./api";
+import { type BoardInfo, type DigestItem, type ProjectConfig, type TaskRow, boardsGet, getDigest, getSettings, listTasks, reviewTasks, syncNow } from "./api";
 import DetailPane from "./ui/DetailPane";
 import Digest from "./ui/Digest";
 import { BoardView, MatrixView } from "./ui/views";
@@ -25,6 +25,11 @@ export default function App() {
   const [rows, setRows] = useState<TaskRow[]>([]);
   const [digest, setDigest] = useState<DigestItem[]>([]);
   const [mode, setMode] = useState<"list" | "board" | "matrix">("list");
+  const [boards, setBoards] = useState<BoardInfo[]>([]);
+  const [board, setBoard] = useState<string | null>(null);
+  const [review, setReview] = useState<TaskRow[]>([]);
+  const [showReview, setShowReview] = useState(false);
+  const [projectMeta, setProjectMeta] = useState<Record<string, ProjectConfig>>({});
   const [selected, setSelected] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [status, setStatus] = useState("Загрузка…");
@@ -37,14 +42,24 @@ export default function App() {
     const list = await listTasks({
       mine_only: onlyMine,
       project,
-      board: null,
+      board,
       query: null,
     });
     setRows(list);
     setStatus(`${list.length} задач`);
     getDigest(onlyMine).then(setDigest).catch(() => setDigest([]));
+    const projectIds = [...new Set(list.map((r) => r.project_id))];
+    Promise.all(projectIds.map((id) => boardsGet(id, onlyMine).catch(() => []))).then((all) =>
+      setBoards(all.flat()),
+    );
+    reviewTasks().then(setReview).catch(() => setReview([]));
+    getSettings()
+      .then((s) => setProjectMeta(Object.fromEntries(s.projects.map((p) => [p.id, p]))))
+      .catch(() => {});
     setSelected((cur) => cur ?? list[0]?.id ?? null);
-  }, [onlyMine, project]);
+    // base URL проектов для ссылок «Открыть в Jira»
+    list.forEach((r) => { if (r.project_id) (window as any).__heronProjects = (window as any).__heronProjects || {}; });
+  }, [onlyMine, project, board]);
 
   const sync = useCallback(async () => {
     setBusy(true);
@@ -148,16 +163,46 @@ export default function App() {
               <span className="count">{rows.length}</span>
             </button>
             {projects.map(([id, count]) => (
+              <div key={id}>
+                <button
+                  className={`nav-item ${project === id ? "on" : ""}`}
+                  onClick={() => {
+                    setProject(id);
+                    setBoard(null);
+                    setShowReview(false);
+                  }}
+                >
+                  <span className="dot" />
+                  <span>{id}</span>
+                  <span className="count">{count}</span>
+                </button>
+                {project === id &&
+                  boards.map((b) => (
+                    <button
+                      key={b.id}
+                      className={`nav-item sub ${board === b.id ? "on" : ""}`}
+                      onClick={() => setBoard(b.id)}
+                    >
+                      <span>{b.name}</span>
+                      <span className="count">{b.count}</span>
+                    </button>
+                  ))}
+              </div>
+            ))}
+            {review.length > 0 && (
               <button
-                key={id}
-                className={`nav-item ${project === id ? "on" : ""}`}
-                onClick={() => setProject(id)}
+                className={`nav-item ${showReview ? "on" : ""}`}
+                onClick={() => {
+                  setShowReview(true);
+                  setProject(null);
+                  setBoard(null);
+                }}
               >
                 <span className="dot" />
-                <span>{id}</span>
-                <span className="count">{count}</span>
+                <span>Ревью</span>
+                <span className="count">{review.length}</span>
               </button>
-            ))}
+            )}
           </div>
         )}
 
@@ -195,7 +240,11 @@ export default function App() {
           {mode === "list" && (
             <>
               <Digest items={digest} onSelect={setSelected} />
-              <ListPane rows={rows} selected={selected} onSelect={setSelected} />
+              <ListPane
+            rows={showReview ? review : rows}
+            selected={selected}
+            onSelect={setSelected}
+          />
             </>
           )}
           {mode === "board" && <BoardView rows={rows} selected={selected} onSelect={setSelected} />}
@@ -205,7 +254,10 @@ export default function App() {
 
       <section className="pane">
         <div className="pane-head">Задача</div>
-        <DetailPane taskId={selected} />
+        <DetailPane
+          taskId={selected}
+          baseUrl={selected ? projectMeta[selected.split(":")[0]]?.base_url ?? "" : ""}
+        />
       </section>
 
       {settingsOpen && (

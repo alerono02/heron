@@ -259,3 +259,8 @@ pub fn boards_get(project_id: String, mine_only: bool) -> Result<Vec<BoardInfo>,
         })
         .collect())
 }
+
+#[tauri::command]
+pub fn tasks_review() -> Result<Vec<TaskRow>, String> {
+    open_store()?.review_tasks().map_err(err)
+}

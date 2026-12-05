@@ -222,3 +222,19 @@ export const getDigest = (mineOnly: boolean) =>
         { task_id: "abc:ABC-401", key: "ABC-401", kind: "stale", text: "статус не менялся 8 дн." },
       ])
     : invoke<DigestItem[]>("digest_get", { mineOnly });
+
+export interface BoardInfo {
+  id: string;
+  name: string;
+  count: number;
+}
+
+export const boardsGet = (projectId: string, mineOnly: boolean) =>
+  DEMO
+    ? Promise.resolve<BoardInfo[]>([{ id: "abc-all", name: "Всё", count: 3 }])
+    : invoke<BoardInfo[]>("boards_get", { projectId, mineOnly });
+
+export const reviewTasks = () =>
+  DEMO ? Promise.resolve<TaskRow[]>([]) : invoke<TaskRow[]>("tasks_review");
+
+export const openExternal = (url: string) => invoke<void>("plugin:opener|open_url", { url });
