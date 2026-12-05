@@ -453,7 +453,7 @@ select:focus {
   font-size: 11px;
 }
 .sidebar {
-  padding-top: 34px;
+  padding-top: 0;
   gap: 2px;
 }
 .app.collapsed {
@@ -463,8 +463,8 @@ select:focus {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  padding: 0 12px 6px;
-  -webkit-app-region: drag;
+  height: 44px;
+  padding: 0 12px;
 }
 .drag-fill {
   flex: 1;
