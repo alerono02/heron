@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark">
+<title>Cockpit — вариант: терминал</title>
+<style>
+  :root{
+    --bg:#08080a; --win:#0c0c0e; --line:#1e1e24;
+    --t1:#d6d6db; --t2:#8a8a94; --t3:#5c5c66;
+    --amber:#e8a33d; --green:#57c98b; --blue:#8fb2ef;
+    --mono:ui-monospace,"SF Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--t1);font-family:var(--mono);
+    height:100vh;display:flex;align-items:center;justify-content:center;
+    -webkit-font-smoothing:antialiased}
+  .wrap{width:1180px}
+  .label{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:#4a4a54;
+    margin-bottom:12px;font-family:-apple-system,system-ui,sans-serif}
+  .win{background:var(--win);border:1px solid #22222a;border-radius:10px;overflow:hidden;
+    box-shadow:0 40px 100px rgba(0,0,0,.8)}
+  .bar{height:34px;display:flex;align-items:center;gap:8px;padding:0 12px;
+    border-bottom:1px solid var(--line);color:var(--t3);font-size:11px}
+  .bar i{width:10px;height:10px;border-radius:50%;display:block}
+  .bar i:nth-child(1){background:#ff5f57}.bar i:nth-child(2){background:#febc2e}
+  .bar i:nth-child(3){background:#28c840}
+  .bar .t{margin-left:8px}
+  .bar .sp{flex:1}
+  .bar .hint{color:#3f3f49}
+
+  .term{padding:18px 22px 0;font-size:12.5px;line-height:1.75;height:640px;
+    display:flex;flex-direction:column}
+  .sec{color:#4f4f5a;font-size:10.5px;letter-spacing:.14em;margin:14px 0 4px}
+  .sec:first-child{margin-top:0}
+  .rule{height:1px;background:var(--line);margin:10px 0}
+
+  .item{display:grid;grid-template-columns:16px 74px 1fr auto;gap:10px;padding:3px 0}
+  .item .mark{color:var(--t3)}
+  .item.att .mark{color:var(--amber)}
+  .item .k{color:var(--t2)}
+  .item .t{color:var(--t1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .item .meta{color:var(--t3);font-size:11px;text-align:right;white-space:nowrap}
+  .item.sel{background:#141419;box-shadow:-22px 0 0 #141419, 22px 0 0 #141419}
+  .sub{color:var(--t3);font-size:11px;padding-left:100px;margin:-2px 0 4px}
+  .sub b{color:var(--amber);font-weight:400}
+  .sub .g{color:var(--green)} .sub .b{color:var(--blue)}
+
+  .prompt{margin-top:auto;border-top:1px solid var(--line);padding:12px 0 16px;
+    display:flex;align-items:center;gap:10px;color:var(--t3);font-size:12px}
+  .prompt .caret{width:7px;height:14px;background:var(--t1);display:inline-block;
+    animation:blink 1.1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+  .keys{display:flex;gap:16px;font-size:10.5px;color:#4a4a54;margin-left:auto}
+  .keys kbd{color:var(--t2);border:1px solid #26262e;border-radius:3px;padding:0 4px;margin-right:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="label">Вариант · поток</div>
+  <div class="win">
+    <div class="bar">
+      <i></i><i></i><i></i>
+      <span class="t">cockpit — today</span>
+      <span class="sp"></span>
+      <span class="hint">пт 4 дек · 10:42 · опрос шёл 3 мин назад</span>
+    </div>
+
+    <div class="term">
+      <div class="sec">ВНИМАНИЕ</div>
+      <div class="item att"><span class="mark">!</span><span class="k">ABC-412</span><span class="t">три коммита, а статус стоит с 12 ноября</span><span class="meta">2д</span></div>
+      <div class="item att"><span class="mark">!</span><span class="k">PROJ-88</span><span class="t">шесть дней без движения в коде и Jira</span><span class="meta">6д</span></div>
+      <div class="item"><span class="mark">›</span><span class="k">ABC-390</span><span class="t">Марина перевела в Review вчера, 19:04</span><span class="meta">1д</span></div>
+
+      <div class="sec">СЕГОДНЯ · ABC · PAYMENTS · SPRINT 42</div>
+      <div class="item sel"><span class="mark">›</span><span class="k">ABC-412</span><span class="t">Починить ретраи в очереди</span><span class="meta">in progress</span></div>
+      <div class="sub">ветка <span class="b">feature/ABC-412-retries</span> · 3 коммита · последний 2д</div>
+      <div class="item"><span class="mark"> </span><span class="k">ABC-390</span><span class="t">Экспорт отчёта в CSV</span><span class="meta">review</span></div>
+      <div class="sub">MR <span class="b">!218 → develop</span> · проверено руками · ждёт тебя</div>
+      <div class="item"><span class="mark"> </span><span class="k">ABC-455</span><span class="t">Валидация конфигурации ретраев</span><span class="meta">review</span></div>
+      <div class="sub">Марина · <span class="b">!218 → develop</span> · <span class="g">проверено</span> · ревью не начато</div>
+
+      <div class="sec">PROJ · PLATFORM · PLATFORM</div>
+      <div class="item"><span class="mark">!</span><span class="k">PROJ-88</span><span class="t">Миграция конфигов на Vault</span><span class="meta">in progress</span></div>
+      <div class="sub">кода нет · <b>6 дней тишины</b> · последний комментарий 29 ноя</div>
+      <div class="item"><span class="mark"> </span><span class="k">PROJ-92</span><span class="t">Кэш конфигов Vault на 5 минут</span><span class="meta">code review</span></div>
+      <div class="sub">Игорь · <span class="b">!64 → develop</span> · <span style="color:#6b6b75">проверка не отмечена</span></div>
+
+      <div class="rule"></div>
+      <div class="sec" style="margin-top:0">ПОСЛЕДНЕЕ СОБЫТИЕ</div>
+      <div class="sub" style="padding-left:0;color:var(--t2)">Марина 12 ноя: «Логи приложила, на стейдже воспроизводится стабильно.»</div>
+
+      <div class="prompt">
+        <span style="color:var(--t2)">›</span>
+        <span style="color:#4f4f5a">спросить про ABC-412…</span>
+        <span class="caret"></span>
+        <span class="keys">
+          <span><kbd>↵</kbd>открыть</span>
+          <span><kbd>s</kbd>статус</span>
+          <span><kbd>a</kbd>ассистент</span>
+          <span><kbd>r</kbd>ревью</span>
+          <span><kbd>/</kbd>поиск</span>
+        </span>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

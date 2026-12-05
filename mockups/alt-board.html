@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark">
+<title>Cockpit — вариант: доска</title>
+<style>
+  :root{
+    --bg:#08080a; --surface:#0e0e11; --col:#0b0b0e; --raise:#141418;
+    --line:#232329; --line2:#1a1a1f;
+    --t1:#f2f2f4; --t2:#9c9ca6; --t3:#6b6b75; --t4:#4a4a53;
+    --amber:#e8a33d; --green:#57c98b; --blue:#8fb2ef;
+    --mono:ui-monospace,"SF Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--t1);height:100vh;display:flex;align-items:center;
+    justify-content:center;font-family:-apple-system,"SF Pro Text",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .wrap{width:1180px}
+  .label{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:#4a4a54;margin-bottom:12px}
+  .win{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;
+    box-shadow:0 50px 120px rgba(0,0,0,.75)}
+  .bar{height:34px;display:flex;align-items:center;gap:8px;padding:0 12px;
+    border-bottom:1px solid var(--line2);background:#0c0c0f}
+  .bar i{width:10px;height:10px;border-radius:50%;display:block}
+  .bar i:nth-child(1){background:#ff5f57}.bar i:nth-child(2){background:#febc2e}
+  .bar i:nth-child(3){background:#28c840}
+  .bar .t{margin-left:8px;font-size:11px;color:var(--t3)}
+  .bar .sp{flex:1}
+
+  .toolbar{height:44px;display:flex;align-items:center;gap:6px;padding:0 14px;
+    border-bottom:1px solid var(--line2)}
+  .tab{height:26px;padding:0 11px;border-radius:6px;border:0;background:none;color:var(--t3);
+    font-size:12px;cursor:pointer}
+  .tab.on{background:#1d1d24;color:var(--t1)}
+  .tab .n{color:#5f5f69;margin-left:6px;font-size:10.5px}
+  .toolbar .sp{flex:1}
+  .chip{height:24px;padding:0 9px;border-radius:20px;border:1px solid var(--line);
+    background:#101014;color:var(--t3);font-size:10.5px;display:flex;align-items:center;gap:6px;cursor:pointer}
+  .chip.on{color:var(--t1);border-color:#33333b}
+  .chip .dot{width:5px;height:5px;border-radius:50%;background:var(--amber)}
+
+  .board{display:grid;grid-template-columns:1fr 1fr 1fr 340px;height:652px}
+  .cols{grid-column:1/4;display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;
+    padding:14px 6px 14px 14px;background:var(--col);border-right:1px solid var(--line2)}
+  .col{display:flex;flex-direction:column;min-width:0}
+  .col-h{display:flex;align-items:center;gap:7px;padding:2px 4px 10px;
+    font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:#5a5a64;font-weight:600}
+  .col-h .dot{width:5px;height:5px;border-radius:50%}
+  .col-h .n{margin-left:auto;letter-spacing:0;text-transform:none;color:#4a4a53;font-size:10.5px;font-weight:500}
+  .dot.g{background:var(--t4)} .dot.b{background:var(--blue)} .dot.gr{background:var(--green)}
+
+  .card{background:#131318;border:1px solid #232329;border-radius:8px;padding:10px 11px;
+    margin-bottom:8px;cursor:pointer}
+  .card:hover{border-color:#33333b}
+  .card.on{border-color:#4a4a5a;background:#17171d;box-shadow:0 0 0 1px #3a3a46}
+  .card .k{font-family:var(--mono);font-size:10px;color:var(--t2)}
+  .card .t{font-size:12.5px;line-height:1.35;margin-top:4px;color:#e9e9ee}
+  .card .m{display:flex;align-items:center;gap:7px;margin-top:8px;font-size:10px;color:var(--t3);flex-wrap:wrap}
+  .card .m .br{font-family:var(--mono);font-size:9.5px;color:#7f8da3}
+  .pill{font-size:9.5px;padding:1px 6px;border-radius:20px;border:1px solid #2a2a32;color:#8f8f99}
+  .pill.ok{color:#7fd6a4;border-color:#233a2c}
+  .pill.warn{color:var(--amber);border-color:#3a2f1c}
+  .av{width:16px;height:16px;border-radius:50%;background:#22222a;border:1px solid #2e2e36;
+    display:flex;align-items:center;justify-content:center;font-size:8.5px;color:#9a9aa6}
+
+  .strip{display:flex;gap:2px;align-items:flex-end;height:10px;margin-left:auto}
+  .strip i{width:3px;border-radius:1px;background:#25252c;display:block}
+  .strip i:nth-child(1){height:4px}.strip i:nth-child(2){height:7px}.strip i:nth-child(3){height:5px}
+  .strip i:nth-child(4){height:9px}.strip i:nth-child(5){height:6px}.strip i:nth-child(6){height:8px}
+  .strip i:nth-child(7){height:5px}
+  .strip i.on{background:#a9a9b6}
+
+  .panel{border-left:0;background:var(--surface);padding:16px 18px;overflow:hidden}
+  .p-crumb{display:flex;align-items:center;gap:8px;font-size:10px;color:var(--t3)}
+  .p-crumb .k{font-family:var(--mono)}
+  .p-h{font-size:17px;line-height:1.25;font-weight:600;letter-spacing:-.02em;margin:8px 0 10px}
+  .p-d{font-size:11.5px;line-height:1.6;color:#a7a7b1}
+  .p-facts{display:flex;gap:16px;margin-top:14px;padding:10px 0;border-top:1px solid var(--line2);
+    border-bottom:1px solid var(--line2)}
+  .p-facts .l{font-size:8.5px;letter-spacing:.13em;text-transform:uppercase;color:#5a5a64}
+  .p-facts .v{font-size:11.5px;margin-top:3px;color:#e2e2e8}
+  .p-facts .v.w{color:var(--amber)}
+  .p-sec{font-size:9px;letter-spacing:.13em;text-transform:uppercase;color:#5a5a64;
+    font-weight:600;margin:14px 0 7px}
+  .br-line{display:flex;align-items:center;gap:7px;padding:7px 9px;border:1px solid var(--line);
+    border-radius:6px;background:#0b0b0e;font-family:var(--mono);font-size:10px;color:#93a4bd}
+  .cm{display:flex;justify-content:space-between;font-family:var(--mono);font-size:10px;
+    color:#c5c5cf;padding:4px 0 4px 12px}
+  .cm .t{color:#5f5f69}
+  .primary{margin-top:14px;width:100%;height:32px;border:0;border-radius:6px;background:#f2f2f4;
+    color:#0a0a0c;font-size:11.5px;font-weight:600;cursor:pointer}
+  .ghost{margin-top:8px;width:100%;height:30px;border:1px solid var(--line);border-radius:6px;
+    background:none;color:var(--t2);font-size:11px;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="label">Вариант · доска</div>
+  <div class="win">
+    <div class="bar">
+      <i></i><i></i><i></i>
+      <span class="t">Cockpit — ABC · Payments</span>
+      <span class="sp"></span>
+      <span class="t">обновлено 10:42</span>
+    </div>
+
+    <div class="toolbar">
+      <button class="tab on">Sprint 42 <span class="n">4</span></button>
+      <button class="tab">Backlog <span class="n">1</span></button>
+      <button class="tab">Планы <span class="n">0</span></button>
+      <span class="sp"></span>
+      <span class="chip on"><span class="dot"></span>только мои</span>
+      <span class="chip">без движения</span>
+      <span class="chip">код есть</span>
+    </div>
+
+    <div class="board">
+      <div class="cols">
+        <div class="col">
+          <div class="col-h"><span class="dot g"></span>To Do<span class="n">1</span></div>
+          <div class="card">
+            <div class="k">ABC-401</div>
+            <div class="t">Убрать N+1 в биллинге</div>
+            <div class="m"><span class="pill">кода нет</span><span class="strip"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+          </div>
+        </div>
+
+        <div class="col">
+          <div class="col-h"><span class="dot b"></span>In Progress<span class="n">2</span></div>
+          <div class="card on">
+            <div class="k">ABC-412</div>
+            <div class="t">Починить ретраи в очереди</div>
+            <div class="m"><span class="br">feature/ABC-412</span><span class="strip"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i class="on"></i><i></i><i></i></span></div>
+          </div>
+          <div class="card">
+            <div class="k">PROJ-88</div>
+            <div class="t">Миграция конфигов на Vault</div>
+            <div class="m"><span class="pill warn">6 дней тишины</span></div>
+          </div>
+        </div>
+
+        <div class="col">
+          <div class="col-h"><span class="dot gr"></span>Review<span class="n">2</span></div>
+          <div class="card">
+            <div class="k">ABC-455</div>
+            <div class="t">Валидация конфигурации ретраев</div>
+            <div class="m"><span class="av">М</span><span>!218 → develop</span><span class="pill ok">проверено</span></div>
+          </div>
+          <div class="card">
+            <div class="k">PROJ-92</div>
+            <div class="t">Кэш конфигов Vault на 5 минут</div>
+            <div class="m"><span class="av">И</span><span>!64 → develop</span><span class="pill warn">не отмечено</span></div>
+          </div>
+          <div class="card" style="opacity:.5">
+            <div class="k">QA-17</div>
+            <div class="t">Проверить экспорт на объёме</div>
+            <div class="m"><span class="av">Л</span><span class="pill">ждёт</span></div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="panel">
+        <div class="p-crumb"><span class="k">ABC-412</span><span>·</span><span>In Progress</span></div>
+        <div class="p-h">Починить ретраи в очереди</div>
+        <div class="p-d">Ретрай срабатывает, но только для первого сообщения в пачке. Воспроизводится на стейдже.</div>
+
+        <div class="p-facts">
+          <div><div class="l">Код</div><div class="v">3 коммита</div></div>
+          <div><div class="l">Статус</div><div class="v w">8 дней</div></div>
+          <div><div class="l">Обсуждение</div><div class="v">7</div></div>
+        </div>
+
+        <div class="p-sec">Код по ключу</div>
+        <div class="br-line">⑂ feature/ABC-412-retries</div>
+        <div style="margin-top:6px">
+          <div class="cm"><span>fix: retry every message</span><span class="t">2д</span></div>
+          <div class="cm"><span>test: batch retry case</span><span class="t">2д</span></div>
+        </div>
+
+        <button class="primary">Спросить по задаче</button>
+        <button class="ghost">Открыть в Jira</button>
+      </aside>
+    </div>
+  </div>
+</div>
+</body>
+</html>

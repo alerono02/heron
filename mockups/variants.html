@@ -1,0 +1,1370 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#08080a">
+<meta name="color-scheme" content="dark">
+<title>Cockpit — прототип</title>
+<style>
+  :root{
+    --bg:#08080a; --surface:#0e0e11; --raise:#141418; --raise2:#1b1b21;
+    --line:#232329; --line2:#1a1a1f;
+    --t1:#f2f2f4; --t2:#9c9ca6; --t3:#6b6b75; --t4:#4a4a53;
+    --warn:#e8a33d; --good:#57c98b; --bad:#f0655a; --info:#8f9dff;
+    --r1:6px; --r2:10px; --r3:12px;
+    --ease:cubic-bezier(.23,1,.32,1);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{background:var(--bg);color:var(--t1);color-scheme:dark;overflow:hidden;
+    font-family:-apple-system,"SF Pro Text","Inter",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    display:flex;align-items:center;justify-content:center;padding-top:28px}
+  :focus-visible{outline:2px solid #fff;outline-offset:2px;border-radius:6px}
+  button,a,input{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
+  .mono{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-variant-numeric:tabular-nums}
+  @media (prefers-reduced-motion: reduce){*{animation:none !important;transition:none !important}}
+
+  /* ---------- рабочий стол ---------- */
+  .desk{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    background:
+      radial-gradient(1100px 700px at 25% -5%, #121218 0%, transparent 60%),
+      radial-gradient(900px 600px at 105% 105%, #131019 0%, transparent 55%), var(--bg)}
+  .menubar{position:fixed;inset:0 0 auto 0;height:28px;display:flex;align-items:center;gap:16px;
+    padding:0 12px;font-size:12px;color:#c9c9d1;background:rgba(10,10,12,.72);
+    backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid rgba(255,255,255,.05);z-index:60}
+  .menubar .app{font-weight:600;color:#ececf1}
+  .menubar .sp{flex:1}
+  .tray{display:flex;align-items:center;gap:5px;background:none;border:0;padding:2px 5px;
+    border-radius:5px;cursor:pointer;color:#c9c9d1}
+  .tray:hover{background:rgba(255,255,255,.08)}
+  .tray .badge{min-width:14px;height:14px;border-radius:7px;background:var(--warn);color:#17130a;
+    font-size:9.5px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 3px}
+
+  /* ---------- окно ---------- */
+  .window{position:relative;z-index:10;width:1180px;height:730px;max-height:calc(100vh - 80px);background:var(--surface);
+    border:1px solid var(--line);border-radius:var(--r3);overflow:hidden;display:flex;
+    flex-direction:column;box-shadow:0 50px 120px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.04);
+    transform-origin:center}
+  .window[hidden]{display:none}
+  .window.anim{animation:win .18s var(--ease)}
+  .window{transition:width .22s var(--ease)}
+  .window.wide{width:1360px}
+  @keyframes win{from{opacity:0;transform:scale(.985)}}
+
+  .tbar{height:40px;display:flex;align-items:center;gap:10px;padding:0 14px;
+    border-bottom:1px solid var(--line2);background:#0c0c0f;flex:none}
+  .lights{display:flex;gap:7px}
+  .lights button,.lights span{width:11px;height:11px;border-radius:50%;display:block;border:0;padding:0}
+  .lights button{background:#ff5f57;cursor:pointer}
+  .lights span:nth-of-type(1){background:#febc2e}
+  .lights span:nth-of-type(2){background:#28c840}
+  .tbar .ttl{font-size:11.5px;color:var(--t3);margin-left:6px}
+  .tbar .sp{flex:1}
+  .search{display:flex;align-items:center;gap:7px;height:24px;padding:0 9px;border-radius:var(--r1);
+    border:1px solid var(--line);background:#101014;color:var(--t3);font-size:11px;width:200px}
+  .search input{flex:1;background:none;border:0;outline:none;font-size:11px;color:var(--t1);min-width:0}
+  .search input::placeholder{color:#5f5f69}
+  .search kbd{font-size:9.5px;color:#4a4a53;border:1px solid #232329;border-radius:4px;padding:1px 4px}
+  .askbtn{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:var(--r1);
+    border:1px solid var(--line);background:#101014;color:var(--t2);font-size:11px;cursor:pointer}
+  .askbtn:hover{color:var(--t1);border-color:#33333b}
+
+  .body{display:grid;grid-template-columns:236px 340px 1fr;flex:1;min-height:0;transition:grid-template-columns .22s var(--ease)}
+  .body > *{min-width:0}
+  .window.wide .body{grid-template-columns:216px 300px 1fr 340px}
+
+  /* ---------- сайдбар ---------- */
+  .side{background:#0b0b0e;border-right:1px solid var(--line2);padding:12px 10px;
+    display:flex;flex-direction:column;gap:1px;font-size:12.5px;overflow-y:auto}
+  .brand{display:flex;align-items:center;gap:9px;padding:4px 8px 12px}
+  .brand .mark{width:22px;height:22px;border-radius:6px;border:1px solid #2e2e36;display:flex;
+    align-items:center;justify-content:center;background:#101014}
+  .brand .n{font-size:13px;font-weight:600;letter-spacing:-.01em}
+  .nav{display:flex;align-items:center;gap:9px;height:29px;padding:0 9px;border-radius:var(--r1);
+    color:#c2c2cc;cursor:pointer;text-decoration:none;border:0;background:none;width:100%;text-align:left}
+  .nav:hover{background:#141419}
+  .nav.on{background:#1d1d24;color:#f2f2f4}
+  .nav svg{flex:none;color:#7e7e8a}
+  .nav.on svg{color:#c9c9d6}
+  .nav .c{margin-left:auto;font-size:10.5px;color:#6b6b75;font-variant-numeric:tabular-nums}
+  .nav.on .c{color:#a5a5b2}
+  .lbl{font-size:9.5px;letter-spacing:.13em;text-transform:uppercase;color:#4f4f58;
+    font-weight:600;padding:16px 9px 6px}
+  .proj{display:flex;align-items:center;gap:9px;height:29px;padding:0 9px;border-radius:var(--r1);
+    color:#c2c2cc;cursor:pointer;border:0;background:none;width:100%;text-align:left}
+  .proj:hover{background:#141419}
+  .proj.on{background:#1d1d24;color:#f2f2f4}
+  .proj .av{width:16px;height:16px;border-radius:4px;border:1px solid #2c2c34;flex:none;
+    display:flex;align-items:center;justify-content:center;font-size:9px;color:#9a9aa6;
+    font-weight:600;background:#101014}
+  .proj .c{margin-left:auto;font-size:10.5px;color:#6b6b75;font-variant-numeric:tabular-nums}
+  .proj .caret{color:#4f4f58;margin-left:auto;transition:transform .15s var(--ease)}
+  .proj.open .caret{transform:rotate(90deg)}
+  .boards{display:flex;flex-direction:column;gap:1px;padding:1px 0 4px}
+  .board{display:flex;align-items:center;gap:8px;height:26px;padding:0 9px 0 34px;border-radius:var(--r1);
+    color:#a9a9b4;font-size:11.5px;cursor:pointer;border:0;background:none;width:100%;text-align:left}
+  .board:hover{background:#141419;color:#d8d8e0}
+  .board.on{background:#1d1d24;color:#f2f2f4}
+  .board .c{margin-left:auto;font-size:10px;color:#5f5f69;font-variant-numeric:tabular-nums}
+  .board .dotb{width:4px;height:4px;border-radius:50%;background:#3a3a44;flex:none}
+  .grow{flex:1}
+
+  /* ---------- список ---------- */
+  .list{border-right:1px solid var(--line2);display:flex;flex-direction:column;min-height:0}
+  .list-h{padding:14px 16px 10px;flex:none}
+  .list-h .t{font-size:15px;font-weight:600;letter-spacing:-.015em;display:flex;align-items:center;gap:8px}
+  .list-h .s{font-size:10.5px;color:var(--t3);margin-top:3px}
+  .scroll{overflow-y:auto;padding:0 10px 12px;flex:1}
+
+  .digest{margin:6px 6px 4px;border-left:2px solid var(--warn);background:#131317;
+    border-radius:0 var(--r1) var(--r1) 0;padding:10px 11px}
+  .digest[hidden]{display:none}
+  .digest ul{list-style:none;display:flex;flex-direction:column;gap:7px}
+  .digest li{display:flex;gap:8px;font-size:11.5px;line-height:1.35;color:#c4c4cc;border-radius:4px;
+    margin:-2px -4px;padding:2px 4px;cursor:pointer}
+  .digest li:hover{background:rgba(255,255,255,.04)}
+  .digest .k{flex:none;width:50px;color:var(--t2);font-size:10px}
+  .digest b{color:#fff;font-weight:600}
+
+  .grp{display:flex;justify-content:space-between;align-items:baseline;padding:14px 6px 6px;
+    font-size:9.5px;letter-spacing:.13em;text-transform:uppercase;color:#4f4f58;font-weight:600}
+  .grp .c{letter-spacing:0;text-transform:none;color:#4a4a53;font-size:10.5px;font-weight:500}
+
+  .row{display:grid;grid-template-columns:1fr auto;gap:5px 8px;padding:9px 8px;border-radius:8px;
+    cursor:pointer;text-align:left;width:100%;border:0;background:none;color:inherit}
+  .row:hover{background:#131318}
+  .row.on{background:#1a1a21}
+  .row .top{display:flex;gap:8px;align-items:baseline;min-width:0}
+  .row .k{flex:none;font-size:10px;color:var(--t2)}
+  .row .ti{font-size:12.5px;color:#e9e9ee;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .row .m{display:flex;align-items:center;gap:7px;grid-column:1;font-size:10.5px;color:var(--t3);min-width:0}
+  .row .n{grid-column:2;grid-row:1/3;display:flex;flex-direction:column;align-items:flex-end;
+    justify-content:center;gap:4px}
+  .strip{display:flex;gap:2px;align-items:flex-end;height:12px}
+  .strip i{width:3px;border-radius:1px;background:#25252c;display:block}
+  .strip i:nth-child(1){height:4px}.strip i:nth-child(2){height:7px}.strip i:nth-child(3){height:5px}
+  .strip i:nth-child(4){height:9px}.strip i:nth-child(5){height:6px}.strip i:nth-child(6){height:8px}
+  .strip i:nth-child(7){height:5px}
+  .strip i.on{background:#a9a9b6}
+  .strip.stale i{background:#2a2a31}
+  .ago{font-size:9.5px;color:var(--t3);font-variant-numeric:tabular-nums}
+  .branch{color:#7f8da3;font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:9.5px}
+  .dot{width:5px;height:5px;border-radius:50%;background:var(--t4);flex:none}
+  .dot.w{background:var(--warn)} .dot.b{background:var(--info)} .dot.g{background:var(--good)}
+  .st-todo{color:#9c9ca6} .st-progress{color:#8fb2ef} .st-done{color:#7fd6a4}
+  .ci{display:inline-flex;align-items:center;gap:5px;font-size:9.5px;padding:1px 6px;border-radius:20px;
+    border:1px solid #2a2a32;color:#8f8f99}
+  .ci .dot{width:4px;height:4px}
+  .ci.bad{color:#f08a80;border-color:#3a2323}
+  .empty{padding:26px 14px;text-align:center;color:#5f5f69;font-size:11.5px;line-height:1.55}
+  .empty b{display:block;color:#9c9ca6;font-size:12.5px;font-weight:600;margin-bottom:5px}
+
+  /* ---------- деталь ---------- */
+  .detail{position:relative;display:flex;flex-direction:column;min-height:0;background:var(--surface)}
+  .d-head{padding:18px 26px 0;flex:none}
+  .crumb{display:flex;align-items:center;gap:9px;font-size:10.5px;color:var(--t3)}
+  .crumb .sp{flex:1}
+  .ghost{display:inline-flex;align-items:center;gap:6px;height:23px;padding:0 9px;border-radius:var(--r1);
+    border:1px solid var(--line);color:var(--t2);font-size:10.5px;text-decoration:none;background:transparent;cursor:pointer}
+  .ghost:hover{color:var(--t1);border-color:#33333b}
+
+  .statuswrap{position:relative}
+  .stbtn{display:inline-flex;align-items:center;gap:7px;height:23px;padding:0 7px 0 8px;
+    border-radius:var(--r1);border:1px solid var(--line);background:#101014;font-size:10.5px;
+    color:#c6c6d0;cursor:pointer}
+  .stbtn:hover{border-color:#33333b;color:#f2f2f4}
+  .stbtn .cr{color:#5f5f69}
+  .menu{position:absolute;top:29px;right:0;width:190px;padding:4px;z-index:20;
+    background:#16161b;border:1px solid #2a2a32;border-radius:var(--r2);
+    box-shadow:0 18px 40px rgba(0,0,0,.6)}
+  .menu[hidden]{display:none}
+  .menu .mi{display:flex;align-items:center;gap:9px;height:28px;padding:0 8px;border-radius:var(--r1);
+    font-size:11.5px;color:#c6c6d0;cursor:pointer;width:100%;border:0;background:none;text-align:left}
+  .menu .mi:hover{background:#1f1f27;color:#f2f2f4}
+  .menu .mi .chk{margin-left:auto;color:#8f9dff}
+  .menu .sep{height:1px;background:#232329;margin:4px 6px}
+  .menu .mi.muted{color:#8a8a95;font-size:11px}
+
+  h1{font-size:24px;line-height:1.2;letter-spacing:-.025em;font-weight:600;margin:9px 0 10px;max-width:24ch}
+  .desc{font-size:12.5px;line-height:1.6;color:#a7a7b1;max-width:60ch}
+  .desc b{color:#e4e4ea;font-weight:600}
+  .facts{display:flex;margin:16px 0 0;border-top:1px solid var(--line2);border-bottom:1px solid var(--line2)}
+  .fact{padding:10px 20px 11px 0;margin-right:20px}
+  .fact + .fact{border-left:1px solid var(--line2);padding-left:20px}
+  .fact .l{font-size:9px;letter-spacing:.13em;text-transform:uppercase;color:#5a5a64;font-weight:600}
+  .fact .v{font-size:12px;color:#e2e2e8;margin-top:4px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .fact .v.w{color:var(--warn)}
+
+  .epicrow{display:flex;align-items:center;gap:9px;margin-top:13px;padding-top:11px;
+    border-top:1px solid var(--line2);font-size:11.5px}
+  .epicrow .el{font-size:9px;letter-spacing:.13em;text-transform:uppercase;color:#5a5a64;font-weight:600}
+  .epicrow a{display:inline-flex;align-items:center;gap:7px;color:#c2c2cc;text-decoration:none;
+    border-radius:4px;padding:1px 3px;margin:-1px -3px}
+  .epicrow a:hover{background:#16161b;color:#fff}
+  .epicrow a .k{color:#9fb4d8;font-size:10.5px}
+  .epicrow .notme{margin-left:auto;font-size:10px;color:#5f5f69;border:1px solid #232329;
+    border-radius:20px;padding:2px 7px}
+
+  .d-scroll{overflow-y:auto;flex:1;padding:0 26px 24px}
+  .codewrap{margin-top:16px;border:1px solid var(--line2);border-radius:var(--r2);background:#0b0b0e;
+    padding:12px 14px}
+  .codewrap .h{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;
+    font-size:9px;letter-spacing:.13em;text-transform:uppercase;color:#5a5a64;font-weight:600}
+  .codewrap .h span:last-child{letter-spacing:0;text-transform:none;color:#4a4a53;font-size:10px;font-weight:500}
+  .branchline{display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid var(--line);
+    border-radius:var(--r1);background:#0e0e12;font-size:10.5px;color:#93a4bd;text-decoration:none}
+  .branchline svg{flex:none;color:#6b7a91}
+  .branchline .m{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;
+    font-family:ui-monospace,"SF Mono",Menlo,monospace}
+  .commits{margin-top:10px;display:flex;flex-direction:column;gap:1px}
+  .cm{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:5px 0 5px 14px;
+    position:relative;font-size:11px;color:#c5c5cf}
+  .cm:before{content:"";position:absolute;left:0;top:50%;margin-top:-3px;width:5px;height:5px;border-radius:50%;
+    background:#2f2f38;border:1px solid #3d3d47}
+  .cm:first-child:before{background:var(--info);border-color:var(--info)}
+  .cm .msg{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;
+    font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:10.5px}
+  .cm .t{font-size:10px;color:#5f5f69;font-variant-numeric:tabular-nums}
+
+  .tl{margin-top:18px}
+  .tl .h{font-size:9px;letter-spacing:.13em;text-transform:uppercase;color:#5a5a64;font-weight:600;margin-bottom:10px}
+  .ev{display:grid;grid-template-columns:52px 1fr;gap:12px;position:relative;padding-bottom:11px;
+    font-size:12px;line-height:1.45;color:#9c9ca6}
+  .ev:before{content:"";position:absolute;left:59px;top:14px;bottom:0;width:1px;background:var(--line)}
+  .ev:last-child:before{display:none}
+  .ev .who{color:#e2e2e8;font-weight:600;font-size:11.5px}
+  .ev .what{position:relative;padding-left:14px}
+  .ev .what:before{content:"";position:absolute;left:-2px;top:5px;width:5px;height:5px;border-radius:50%;
+    background:#3a3a44;outline:3px solid var(--surface)}
+  .ev:last-child .what:before{background:#5c5c68}
+  .ev .when{color:#5f5f69;font-size:10.5px;margin-left:6px;font-weight:400;white-space:nowrap}
+
+  .ask-bar{flex:none;border-top:1px solid var(--line2);padding:10px 16px;display:flex;align-items:center;
+    gap:10px;background:#0b0b0e}
+  .ask-bar button.q{flex:1;display:flex;align-items:center;gap:9px;height:30px;padding:0 10px;
+    border:1px solid var(--line);border-radius:var(--r1);background:#101014;color:#6b6b75;font-size:11.5px;
+    cursor:pointer;text-align:left}
+  .ask-bar button.q:hover{border-color:#33333b;color:#9c9ca6}
+  .ask-bar .go{height:30px;padding:0 12px;border-radius:var(--r1);border:0;background:#f2f2f4;
+    color:#0a0a0c;font-size:11.5px;font-weight:600;display:flex;align-items:center;gap:6px;cursor:pointer}
+
+  /* ---------- ассистент ---------- */
+  .assistant{background:#101014;border-left:1px solid var(--line2);display:flex;flex-direction:column;
+    min-height:0;overflow:hidden}
+  .assistant[hidden]{display:none}
+  .assistant.anim{animation:slide .18s var(--ease)}
+  @keyframes slide{from{transform:translateX(16px);opacity:0}}
+  .ahead{display:flex;align-items:center;gap:9px;padding:11px 12px;border-bottom:1px solid #202027;flex:none}
+  .mark{width:20px;height:20px;border-radius:5px;border:1px solid #2e2e36;display:flex;
+    align-items:center;justify-content:center;background:#0d0d11;flex:none}
+  .ahead .n{font-size:11.5px;font-weight:600}
+  .ahead .c{font-size:10.5px;color:var(--t3);margin-left:auto}
+  .ahead .x{border:0;background:none;color:var(--t3);cursor:pointer;padding:2px 4px;border-radius:4px}
+  .ahead .x:hover{color:var(--t1);background:rgba(255,255,255,.06)}
+  .chat{padding:13px 12px 6px;flex:1;overflow-y:auto;display:flex;flex-direction:column;
+    justify-content:flex-end;gap:11px}
+  .me{align-self:flex-end;max-width:82%;background:var(--raise2);border:1px solid #26262e;
+    padding:8px 11px;border-radius:11px 11px 3px 11px;font-size:12px;line-height:1.4;color:#dedee4}
+  .ans{align-self:stretch;padding-left:11px;border-left:1px solid #2a2a32;font-size:12px;
+    line-height:1.6;color:#b9b9c3}
+  .ans b{color:#f0f0f4;font-weight:600}
+  .ans sup{font-size:9px;color:#7c8db5;vertical-align:super}
+  .foot{margin-top:9px;padding-top:8px;border-top:1px solid #202027;font-size:10px;line-height:1.5;color:#63636d}
+  .rev{font-size:12px;line-height:1.55;color:#b9b9c3}
+  .rev-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:10.5px;color:#6b6b75}
+  .rev-sec{font-size:9px;letter-spacing:.13em;text-transform:uppercase;color:#5a5a64;font-weight:600;
+    margin:13px 0 6px}
+  .rev-list{margin:0;padding-left:16px;display:flex;flex-direction:column;gap:6px}
+  .rev-list li{color:#b9b9c3}
+  .rev-list b{color:#e2e2e8;font-weight:600;font-size:11px}
+  .rev-q{margin:0;padding-left:16px;display:flex;flex-direction:column;gap:5px;color:#9c9ca6}
+  .rev-note{margin-top:11px;padding:8px 10px;border-radius:6px;background:#141419;
+    border:1px solid #232329;font-size:11px;color:#8f8f99}
+  .typing{display:flex;gap:4px;padding:4px 0 2px}
+  .typing i{width:5px;height:5px;border-radius:50%;background:#4a4a55;animation:blink 1s infinite}
+  .typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+  @keyframes blink{0%,60%,100%{opacity:.3}30%{opacity:1}}
+  .composer{margin:6px 10px 10px;display:flex;align-items:center;gap:8px;height:32px;padding:0 5px 0 10px;
+    border:1px solid var(--line);border-radius:var(--r1);background:#0b0b0e;flex:none}
+  .composer:focus-within{border-color:#3a3a44}
+  .composer input{flex:1;background:none;border:0;outline:none;font-size:11.5px;color:var(--t1);min-width:0}
+  .composer input::placeholder{color:#5f5f69}
+  .send{width:23px;height:23px;border-radius:5px;border:0;background:#22222a;color:#b9b9c3;
+    display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .send:hover{background:#2b2b34;color:#fff}
+
+  /* ---------- поповер ---------- */
+  .popover{position:fixed;top:34px;right:14px;width:392px;z-index:55;
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--r3);
+    box-shadow:0 30px 70px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.035);
+    transform-origin:top right;overflow:hidden}
+  .popover[hidden]{display:none}
+  .popover.anim{animation:pop .15s var(--ease)}
+  @keyframes pop{from{opacity:0;transform:scale(.97) translateY(-3px)}}
+  .pop-head{padding:14px 16px 10px;display:flex;align-items:flex-start}
+  .pop-title{font-size:16px;font-weight:600;letter-spacing:-.02em}
+  .pop-sub{font-size:10.5px;color:var(--t3);margin-top:3px}
+  .pop-dg{margin:0 16px 10px}
+  .pop-dg ul{list-style:none;display:flex;flex-direction:column;gap:7px}
+  .pop-dg li{display:flex;gap:9px;font-size:11.5px;line-height:1.3;color:#c4c4cc;cursor:pointer}
+  .pop-dg .k{flex:none;width:50px;color:var(--t2);font-size:10px}
+  .pop-list{padding:0 8px 8px}
+  .prow{display:flex;align-items:center;gap:9px;width:100%;padding:8px 8px;border-radius:8px;
+    border:0;background:none;text-align:left;cursor:pointer}
+  .prow:hover{background:#131318}
+  .prow .k{font-size:10px;color:var(--t2);flex:none;width:52px}
+  .prow .t{font-size:12px;color:#e9e9ee;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .prow .s{margin-left:auto;font-size:9.5px;color:var(--t3);flex:none}
+  .pop-foot{border-top:1px solid var(--line2);padding:8px 10px;display:flex;gap:8px}
+  .pop-foot button{height:26px;border-radius:var(--r1);border:1px solid var(--line);background:#101014;
+    color:var(--t2);font-size:11px;padding:0 10px;cursor:pointer}
+  .pop-foot .open{background:#f2f2f4;color:#0a0a0c;border-color:#f2f2f4;font-weight:600;flex:1}
+
+  /* ---------- настройки ---------- */
+  .sheet{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;
+    background:rgba(0,0,0,.62)}
+  .sheet[hidden]{display:none}
+  .sheet-panel{width:760px;height:560px;background:var(--surface);border:1px solid var(--line);
+    border-radius:12px;overflow:hidden;display:flex;flex-direction:column;
+    box-shadow:0 40px 120px rgba(0,0,0,.75);animation:win .16s var(--ease)}
+  .sheet-head{height:44px;display:flex;align-items:center;padding:0 14px 0 18px;
+    border-bottom:1px solid var(--line2);flex:none}
+  .sheet-head .t{font-size:13px;font-weight:600}
+  .sheet-head .x{margin-left:auto;border:0;background:none;color:var(--t3);cursor:pointer;
+    width:24px;height:24px;border-radius:5px}
+  .sheet-head .x:hover{background:#1a1a21;color:var(--t1)}
+  .sheet-body{display:grid;grid-template-columns:186px 1fr;flex:1;min-height:0}
+  .sheet-nav{background:#0b0b0e;border-right:1px solid var(--line2);padding:10px 8px;
+    display:flex;flex-direction:column;gap:1px}
+  .sheet-nav button{height:28px;padding:0 9px;border-radius:6px;border:0;background:none;
+    color:#c2c2cc;font-size:12px;text-align:left;cursor:pointer}
+  .sheet-nav button:hover{background:#141419}
+  .sheet-nav button.on{background:#1d1d24;color:#f2f2f4}
+  .sheet-content{padding:18px 24px 22px;overflow-y:auto;min-width:0}
+  .set-h{font-size:9.5px;letter-spacing:.13em;text-transform:uppercase;color:#5a5a64;
+    font-weight:600;margin:0 0 10px}
+  .set-h:not(:first-child){margin-top:24px}
+  .card{border:1px solid var(--line2);border-radius:8px;background:#0b0b0e;padding:12px 14px;
+    margin-bottom:10px}
+  .card .top{display:flex;align-items:center;gap:9px}
+  .card .av{width:18px;height:18px;border-radius:5px;border:1px solid #2c2c34;background:#101014;
+    display:flex;align-items:center;justify-content:center;font-size:9.5px;color:#9a9aa6;font-weight:600}
+  .card .nm{font-size:12.5px;font-weight:600}
+  .card .meta{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:7px;font-size:11px;color:#7c7c86}
+  .card .meta .k{color:#5f5f69}
+  .card .mono{font-size:10.5px;color:#93a4bd}
+  .ok{color:#7fd6a4}
+  .row-line{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line2);font-size:12px}
+  .row-line:last-child{border-bottom:0}
+  .row-line .lbl{width:156px;color:#8f8f99;font-size:11.5px;text-transform:none;letter-spacing:0;padding:0;font-weight:400;flex:none}
+  .row-line input[type=text],.row-line select{flex:1;height:26px;background:#101014;border:1px solid var(--line);
+    border-radius:6px;padding:0 8px;font-size:11.5px;color:#e2e2e8;outline:none}
+  .row-line select{appearance:none;cursor:pointer}
+  .row-line .btn{height:26px;padding:0 10px;border-radius:6px;border:1px solid var(--line);
+    background:#141419;color:#c2c2cc;font-size:11px;cursor:pointer}
+  .row-line .btn:hover{color:#fff;border-color:#3a3a44}
+  .chk{display:flex;align-items:center;gap:9px;font-size:12px;color:#c2c2cc;padding:9px 0;cursor:pointer}
+  .chk input{accent-color:#6f8fce;width:13px;height:13px}
+  .set-note{margin-top:14px;font-size:11px;line-height:1.5;color:#6b6b75;max-width:52ch}
+  .addbtn{margin-top:2px;height:30px;padding:0 12px;border-radius:6px;border:1px dashed #2f2f38;
+    background:none;color:#9c9ca6;font-size:11.5px;cursor:pointer;width:100%}
+  .addbtn:hover{border-color:#3d3d47;color:#e2e2e8}
+
+  /* ---------- тост ---------- */
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:70;
+    display:flex;align-items:center;gap:10px;padding:9px 13px;border-radius:999px;
+    background:#1a1a21;border:1px solid #2c2c34;box-shadow:0 16px 40px rgba(0,0,0,.55);font-size:11.5px;color:#d8d8e0}
+  .toast[hidden]{display:none}
+  .toast.anim{animation:toastin .18s var(--ease)}
+  @keyframes toastin{from{opacity:0;transform:translate(-50%,6px)}}
+  .toast b{color:#fff}
+</style>
+</head>
+<body>
+
+<div class="desk" id="desk"></div>
+
+<header class="menubar">
+  <span class="app">Cockpit</span>
+  <span>Файл</span><span>Правка</span><span>Вид</span>
+  <span class="sp"></span>
+  <span id="clock" class="mono">пт, 10:42</span>
+  <button class="tray" id="tray" aria-label="Cockpit: 4 задачи" aria-expanded="false">
+    <svg width="14" height="14" viewBox="0 0 13 13" fill="none" aria-hidden="true">
+      <rect x="1" y="1.5" width="11" height="10" rx="2.5" stroke="currentColor" stroke-width="1.2"/>
+      <path d="M1 5h11" stroke="currentColor" stroke-width="1.2"/>
+      <circle cx="9.2" cy="8.6" r="1.1" fill="currentColor"/>
+    </svg>
+    <span class="badge">4</span>
+  </button>
+  <span class="mono" aria-hidden="true" style="color:#8a8a95">▮▮▯</span>
+</header>
+
+<!-- ГЛАВНОЕ ОКНО -->
+<main class="window" id="win" role="application" aria-label="Cockpit">
+  <div class="tbar">
+    <div class="lights">
+      <button id="closeWin" aria-label="Закрыть окно"></button>
+      <span aria-hidden="true"></span><span aria-hidden="true"></span>
+    </div>
+    <div class="ttl">Cockpit</div>
+    <div class="sp"></div>
+    <label class="search">
+      <svg width="11" height="11" viewBox="0 0 11 11" fill="none" aria-hidden="true">
+        <circle cx="4.8" cy="4.8" r="3.3" stroke="currentColor" stroke-width="1.1"/>
+        <path d="M7.3 7.3 9.6 9.6" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/>
+      </svg>
+      <input id="searchInput" placeholder="Поиск по задачам" aria-label="Поиск по задачам" autocomplete="off">
+      <kbd>⌘K</kbd>
+    </label>
+    <button class="askbtn" id="askTop">
+      <svg width="11" height="11" viewBox="0 0 11 11" fill="none" aria-hidden="true">
+        <path d="M5.5 1.4 6.9 4.1l3 .4-2.2 2.1.5 3-2.7-1.4-2.7 1.4.5-3L1.1 4.5l3-.4z" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/>
+      </svg>
+      Спросить
+    </button>
+  </div>
+
+  <div class="body">
+    <nav class="side" id="sidebar" aria-label="Навигация"></nav>
+
+    <section class="list">
+      <div class="list-h">
+        <div class="t" id="listTitle">Сегодня</div>
+        <div class="s" id="listSub">пятница, 4 декабря · обновлено 10:42</div>
+      </div>
+      <div class="scroll">
+        <div class="digest" id="digest" aria-live="polite"><ul id="digestList"></ul></div>
+        <div id="taskList"></div>
+      </div>
+    </section>
+
+    <section class="detail" id="detail" aria-label="Задача"></section>
+    <aside class="assistant" id="assistantHost" hidden aria-label="Ассистент"></aside>
+  </div>
+</main>
+
+<!-- ПОПОВЕР -->
+<div class="popover" id="popover" hidden role="dialog" aria-label="Что на мне" tabindex="-1">
+  <div class="pop-head">
+    <div>
+      <div class="pop-title">Что на мне</div>
+      <div class="pop-sub" id="popDate">пятница, 4 декабря</div>
+    </div>
+  </div>
+  <div class="pop-dg"><ul id="popDigest"></ul></div>
+  <div class="pop-list" id="popList"></div>
+  <div class="pop-foot">
+    <button class="open" id="openWin">Открыть окно</button>
+    <button id="popRefresh">Обновить</button>
+  </div>
+</div>
+
+<div class="sheet" id="settings" hidden>
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+    <div class="sheet-head">
+      <div class="t" id="setTitle">Настройки</div>
+      <button class="x" id="closeSet" aria-label="Закрыть настройки">✕</button>
+    </div>
+    <div class="sheet-body">
+      <nav class="sheet-nav" id="setNav">
+        <button data-tab="projects" class="on">Проекты и доски</button>
+        <button data-tab="repos">Репозитории</button>
+        <button data-tab="ai">ИИ</button>
+        <button data-tab="notify">Уведомления</button>
+      </nav>
+      <div class="sheet-content" id="setContent"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script>
+/* ═══════════ данные ═══════════ */
+const TRANSITIONS = ["To Do","In Progress","Review","Done"];
+/* у PROJECT-а свой воркфлоу: те же стадии, другие названия */
+const PROJ_TRANSITIONS = ["Backlog","In Progress","Code Review","Released"];
+const CATEGORY = { "To Do":"todo", "Backlog":"todo",
+                   "In Progress":"progress", "Code Review":"progress", "Review":"progress",
+                   "Done":"done", "Released":"done" };
+const TASKS = {
+  "ABC-412": {
+    key:"ABC-412", title:"Починить ретраи в очереди", project:"ABC", board:"ABC-s42",
+    status:"In Progress", projectName:"ABC · Payments",
+    branch:"feature/ABC-412-retries",
+    commits:[["fix: retry every message in batch","2д"],["test: batch retry case","2д"],["wip: metrics","3д"]],
+    ago:"2д", strip:[1,1,1,0,1,0,0], stripStale:false,
+    facts:[["Код","3 коммита · 2 дня",""],["Статус","не менялся 8 дней","w"],["Обсуждение","7 комментариев",""]],
+    desc:"После падения воркера задачи теряются: ретрай срабатывает, но <b>только для первого сообщения в пачке</b>. Воспроизводится на стейдже, есть лог и три сообщения от Марины.",
+    events:[["Марина","Логи приложила, на стейдже воспроизводится стабильно.","12 ноя"],
+            ["Ты","Похоже на гонку в воркере. Ретрай срабатывает только на первом сообщении пачки.","14 ноя"]],
+    epic:{key:"ABC-100", summary:"Биллинг: новый шлюз", mine:false}
+  },
+  "ABC-390": {
+    key:"ABC-390", title:"Экспорт отчёта в CSV", project:"ABC", board:"ABC-s42",
+    status:"Review", projectName:"ABC · Payments",
+    branch:"feature/ABC-390-export",
+    commits:[["feat: csv export","1д"],["test: export columns","1д"]],
+    ago:"1д", strip:[0,0,1,1,0,0,0], stripStale:false,
+    facts:[["Код","2 коммита · 1 день",""],["MR","!212, ждёт ревью",""],["Обсуждение","4 комментария",""]],
+    desc:"Выгрузка отчёта за период. Марина попросила <b>разделитель ;</b> для Excel и заголовки на русском.",
+    events:[["Марина","Перевела в Review и попросила поменять разделитель.","вчера"],
+            ["Ты","MR открыт, жду ревью.","вчера"]],
+    epic:{key:"ABC-100", summary:"Биллинг: новый шлюз", mine:false}
+  },
+  "ABC-401": {
+    key:"ABC-401", title:"Убрать N+1 в биллинге", project:"ABC", board:"ABC-bl",
+    status:"To Do", projectName:"ABC · Payments",
+    branch:null, commits:[], ago:"—", strip:[0,0,0,0,0,0,0], stripStale:true,
+    facts:[["Код","кода нет",""],["Статус","в очереди",""],["Обсуждение","1 комментарий",""]],
+    desc:"Биллинг на списке счетов делает запрос на каждый счёт. На проде это <b>300 запросов на страницу</b>.",
+    events:[["Ты","Записал в бэклог, пока не беру.","3 ноя"]],
+    epic:null
+  },
+  "ABC-455": {
+    key:"ABC-455", title:"Валидация конфигурации ретраев", project:"ABC", board:"ABC-s42",
+    mine:false, author:"Марина", status:"Review", projectName:"ABC · Payments",
+    branch:"feature/ABC-455-validation",
+    commits:[["feat: validate retry config on boot","3ч"],["test: zero limit case","2ч"],
+             ["refactor: extract limits","4ч"],["fix: nullable queue name","5ч"]],
+    ago:"3ч", strip:[0,0,0,0,1,1,1], stripStale:false,
+    qa:{state:"tested", by:"Марина", at:"3 часа назад",
+        note:"нулевой лимит, отрицательный и пустая очередь — всё на стейдже"},
+    mr:{num:"!218", target:"develop", state:"open", files:4, plus:126, minus:34},
+    facts:[["Автор","Марина",""],["Проверено","вручную, 3ч",""],["MR","!218 → develop",""]],
+    desc:"Добавляет проверку конфигурации ретраев при старте воркера: лимит, таймаут и поведение при нуле. Заодно выносит лимиты в отдельный модуль.",
+    events:[["Марина","Готово, проверила руками: лимиты и пустая очередь. Прошу посмотреть.","3ч"],
+            ["Марина","Поправила падение на пустом имени очереди.","2ч"]],
+    epic:{key:"ABC-100", summary:"Биллинг: новый шлюз", mine:false},
+    review:{
+      files:4, plus:126, minus:34,
+      summary:"Воркер теперь падает на старте, если лимит ретраев нулевой или отрицательный. Лимиты вынесены в <b>retry-limits.ts</b>, проверка — в <b>boot.ts</b>.",
+      points:[
+        ["retry-limits.ts:41","таймаут берётся из конфига воркера, но не проверяется на 0 — при нуле ретрай уйдёт в бесконечный цикл"],
+        ["queue.ts:12","новая зависимость от <b>clock</b>; в ручной проверке сценарий с очередью без имени не отмечен — а правка была именно там"],
+        ["boot.ts:7","ошибка конфига логируется как warning и воркер продолжает старт — это противоречит названию «валидация»"]
+      ],
+      questions:["почему лимит 3, а не параметр из конфига?","что должно произойти, если очередь не найдена?"]
+    }
+  },
+  "PROJ-92": {
+    key:"PROJ-92", title:"Кэш конфигов Vault на 5 минут", project:"PROJ", board:"PROJ-plat",
+    mine:false, author:"Игорь", status:"Code Review", projectName:"PROJ · Platform",
+    transitions: PROJ_TRANSITIONS,
+    branch:"feature/PROJ-92-cache",
+    commits:[["feat: cache vault configs","1д"],["wip: eviction","1д"]],
+    ago:"1д", strip:[0,0,0,0,0,1,1], stripStale:false,
+    qa:{state:"untested", by:"Игорь", at:"1 день назад",
+        note:"перевёл в Review, но отметки о проверке нигде нет"},
+    mr:{num:"!64", target:"develop", state:"open", files:6, plus:210, minus:40},
+    facts:[["Автор","Игорь",""],["Проверено","не отмечено","w"],["MR","!64 → develop",""]],
+    desc:"Кэширует прочитанные секреты на пять минут, чтобы не ходить в Vault на каждый запрос.",
+    events:[["Игорь","Открыл MR, тесты пока падают.","1д"]],
+    epic:null,
+    review:{ blocked:true, reason:"Задачу перевели в Review, но отметки о ручной проверке нет: в комментариях только «открыл MR». Прежде чем читать код, спроси у Игоря, что он проверял руками — иначе ревью будет про то, работает ли оно вообще." }
+  },
+  "PROJ-88": {
+    key:"PROJ-88", title:"Миграция конфигов на Vault", project:"PROJ", board:"PROJ-plat",
+    status:"In Progress", projectName:"PROJ · Platform", transitions: PROJ_TRANSITIONS,
+    branch:null, commits:[], ago:"6д", strip:[0,0,0,0,0,0,0], stripStale:true,
+    facts:[["Код","кода нет",""],["Статус","6 дней тишины","w"],["Обсуждение","2 комментария",""]],
+    desc:"Уводим секреты из конфигов в Vault. Нужен доступ к кластеру и <b>согласование с безопасностью</b>.",
+    events:[["Ты","Запросил доступ у инфры.","28 ноя"],
+            ["Инфра","Доступа пока нет, ждём согласования.","29 ноя"]],
+    epic:{key:"PROJ-7", summary:"Платформа: секреты", mine:true}
+  }
+};
+
+const PROJECTS = [
+  { id:"ABC", name:"ABC · Payments", badge:"A", boards:[
+      { id:"ABC-s42", name:"Sprint 42" },
+      { id:"ABC-bl",  name:"Backlog" },
+      { id:"ABC-pl",  name:"Планы" }
+  ]},
+  { id:"PROJ", name:"PROJ · Platform", badge:"P", boards:[
+      { id:"PROJ-plat", name:"Platform" }
+  ]}
+];
+
+const DIGEST = [
+  { key:"ABC-412", text:"3 коммита, статус стоит с 12 ноя" },
+  { key:"PROJ-88", text:"6 дней без движения в коде и Jira" },
+  { key:"ABC-390", text:"Марина → Review, вчера 19:04" }
+];
+
+
+/* ═══════════ состояние ═══════════ */
+const state = { view:{type:"today", id:null}, selected:"ABC-412", search:"", openProjects:new Set(["ABC","PROJ"]) };
+
+const $ = (s,r=document)=>r.querySelector(s);
+const $$ = (s,r=document)=>[...r.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const plural = (n,a,b,c)=>{n=Math.abs(n)%100;const n1=n%10;if(n>10&&n<20)return c;if(n1>1&&n1<5)return b;if(n1===1)return a;return c;};
+function statusClass(s){
+  const c = CATEGORY[s] || "progress";
+  return c === "done" ? "st-done" : (c === "todo" ? "st-todo" : "st-progress");
+}
+function dotClass(s){
+  const c = CATEGORY[s] || "progress";
+  return c === "done" ? "g" : (c === "todo" ? "" : "b");
+}
+
+/* ═══════════ выборки ═══════════ */
+function tasksOf(projectId, boardId){
+  return Object.values(TASKS).filter(t =>
+    t.mine !== false &&
+    (projectId ? t.project === projectId : true) &&
+    (boardId ? t.board === boardId : true));
+}
+const INTEGRATION_BRANCH = "develop";
+function needsReview(t){
+  return t.mine === false && t.mr && t.mr.state === "open" && t.mr.target === INTEGRATION_BRANCH;
+}
+function reviewTasks(){ return Object.values(TASKS).filter(needsReview); }
+function isReviewView(){ return state.view.type === "review"; }
+function countsOf(projectId, boardId){ return tasksOf(projectId, boardId).length; }
+
+function currentTasks(){
+  const v = state.view;
+  let list;
+  if(v.type === "review") list = reviewTasks();
+  else if(v.type === "project") list = tasksOf(v.id);
+  else if(v.type === "board") list = Object.values(TASKS).filter(t => t.board === v.id);
+  else list = Object.values(TASKS).filter(t => t.mine !== false);
+  if(state.search.trim()){
+    const q = state.search.trim().toLowerCase();
+    list = list.filter(t => (t.key + " " + t.title).toLowerCase().includes(q));
+  }
+  return list;
+}
+
+function viewTitle(){
+  const v = state.view;
+  if(state.search.trim()) return "Поиск";
+  if(v.type === "today") return "Сегодня";
+  if(v.type === "all") return "Все задачи";
+  if(v.type === "review") return "Ревью";
+  if(v.type === "project") return PROJECTS.find(p => p.id === v.id)?.name || "Проект";
+  if(v.type === "board"){
+    for(const p of PROJECTS){ const b = p.boards.find(b => b.id === v.id); if(b) return b.name; }
+  }
+  return "";
+}
+function viewSubtitle(){
+  const n = currentTasks().length;
+  const tail = `${n} ${plural(n,"задача","задачи","задач")} · обновлено 10:42`;
+  if(state.search.trim()) return `по всем проектам · ${tail}`;
+  const v = state.view;
+  if(v.type === "today") return `пятница, 4 декабря · ${tail}`;
+  if(v.type === "project"){
+    const p = PROJECTS.find(p => p.id === v.id);
+    return `${p.boards.length} ${plural(p.boards.length,"доска","доски","досок")} · ${tail}`;
+  }
+  if(v.type === "board") return `доска · ${tail}`;
+  if(v.type === "review"){
+    const list = reviewTasks();
+    const ready = list.filter(t => t.qa?.state === "tested").length;
+    return `${list.length} MR в ${INTEGRATION_BRANCH} · проверено ${ready}`;
+  }
+  return `все проекты · ${tail}`;
+}
+
+/* ═══════════ сайдбар ═══════════ */
+function renderSidebar(){
+  const v = state.view;
+  const total = Object.values(TASKS).filter(t => t.mine !== false).length;
+  const boardsHtml = PROJECTS.map(p => {
+    const open = state.openProjects.has(p.id);
+    const active = (v.type === "project" && v.id === p.id);
+    const boards = open ? `<div class="boards">${p.boards.map(b => {
+      const c = countsOf(null, b.id);
+      const on = (v.type === "board" && v.id === b.id);
+      return `<button class="board ${on?"on":""}" data-view="board:${b.id}">
+        <span class="dotb" aria-hidden="true"></span>${esc(b.name)}<span class="c">${c}</span></button>`;
+    }).join("")}</div>` : "";
+    return `<button class="proj ${active?"on":""} ${open?"open":""}" data-proj="${p.id}">
+        <span class="av">${p.badge}</span>${esc(p.name)}
+        <svg class="caret" width="8" height="8" viewBox="0 0 8 8" fill="none" aria-hidden="true">
+          <path d="M3 1.5 5.5 4 3 6.5" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>${boards}`;
+  }).join("");
+
+  $("#sidebar").innerHTML = `
+    <div class="brand">
+      <div class="mark" aria-hidden="true">
+        <svg width="12" height="12" viewBox="0 0 13 13" fill="none">
+          <rect x="1" y="1.5" width="11" height="10" rx="2.5" stroke="#9a9aa6" stroke-width="1.2"/>
+          <path d="M1 5h11" stroke="#9a9aa6" stroke-width="1.2"/>
+          <circle cx="9.2" cy="8.6" r="1.1" fill="#9a9aa6"/>
+        </svg>
+      </div>
+      <div class="n">Cockpit</div>
+    </div>
+    <button class="nav ${v.type==="today"?"on":""}" data-view="today">
+      <svg width="13" height="13" viewBox="0 0 13 13" fill="none" aria-hidden="true">
+        <rect x="1.5" y="2" width="10" height="9" rx="2" stroke="currentColor" stroke-width="1.1"/>
+        <path d="M1.5 5h10" stroke="currentColor" stroke-width="1.1"/>
+      </svg>
+      Сегодня <span class="c">${DIGEST.length}</span>
+    </button>
+    <button class="nav ${v.type==="all"?"on":""}" data-view="all">
+      <svg width="13" height="13" viewBox="0 0 13 13" fill="none" aria-hidden="true">
+        <path d="M2 3.5h9M2 6.5h9M2 9.5h6" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/>
+      </svg>
+      Все задачи <span class="c">${total}</span>
+    </button>
+    <button class="nav ${v.type==="review"?"on":""}" data-view="review">
+      <svg width="13" height="13" viewBox="0 0 13 13" fill="none" aria-hidden="true">
+        <path d="M2.2 6.5 5 9.3l6-6.6" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      Ревью <span class="c">${reviewTasks().length}</span>
+    </button>
+    <div class="lbl">Проекты и доски</div>
+    ${boardsHtml}
+    <div class="grow"></div>
+    <button class="nav" data-view="settings">
+      <svg width="13" height="13" viewBox="0 0 13 13" fill="none" aria-hidden="true">
+        <circle cx="6.5" cy="6.5" r="2.2" stroke="currentColor" stroke-width="1.1"/>
+        <path d="M6.5 1.4v1.4M6.5 10.2v1.4M1.4 6.5h1.4M10.2 6.5h1.4" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/>
+      </svg>
+      Настройки
+    </button>`;
+}
+
+/* ═══════════ список ═══════════ */
+function qaChip(t){
+  if(!t.qa) return "";
+  const ok = t.qa.state === "tested";
+  return `<span class="ci ${ok?"good":"bad"}"><span class="dot" style="background:${ok?"var(--good)":"var(--warn)"}"></span>${ok?"проверено":"не отмечено"}</span>`;
+}
+function rowHtml(t){
+  if(t.mine === false){
+    return `<button class="row ${t.key===state.selected?"on":""}" data-key="${t.key}">
+      <span class="top"><span class="k mono" translate="no">${t.key}</span>
+        <span class="ti" title="${esc(t.title)}">${esc(t.title)}</span></span>
+      <span class="m"><span>${esc(t.author)}</span><span>${t.mr.num} → ${esc(t.mr.target)}</span>${qaChip(t)}</span>
+      <span class="n"><span class="ago">${t.ago}</span></span>
+    </button>`;
+  }
+  const strip = t.strip.map(v => `<i class="${v?"on":""}"></i>`).join("");
+  const meta = t.branch
+    ? `<span class="branch" translate="no">${esc(t.branch)}</span><span>${t.commits.length} ${plural(t.commits.length,"коммит","коммита","коммитов")}</span>`
+    : `<span class="dot ${dotClass(t.status)}"></span><span class="${statusClass(t.status)}">${esc(t.status)}</span>${t.mine === false ? "" : "<span>кода нет</span>"}`;
+  return `<button class="row ${t.key===state.selected?"on":""}" data-key="${t.key}">
+    <span class="top"><span class="k mono" translate="no">${t.key}</span>
+      <span class="ti" title="${esc(t.title)}">${esc(t.title)}</span></span>
+    <span class="n"><span class="strip ${t.stripStale?"stale":""}" aria-hidden="true">${strip}</span>
+      <span class="ago">${t.ago}</span></span>
+    <span class="m">${meta}</span>
+  </button>`;
+}
+
+function renderList(){
+  $("#listTitle").textContent = viewTitle();
+  $("#listSub").textContent = viewSubtitle();
+
+  const list = currentTasks();
+  const showDigest = !state.search.trim() && (state.view.type === "today" || state.view.type === "all");
+  $("#digest").hidden = !showDigest;
+  if(showDigest){
+    $("#digestList").innerHTML = DIGEST.map(d =>
+      `<li data-key="${d.key}"><span class="k mono" translate="no">${d.key}</span><span>${esc(d.text)}</span></li>`).join("");
+  }
+
+  if(!list.length){
+    $("#taskList").innerHTML = `<div class="empty"><b>${state.search.trim() ? "Ничего не нашлось" : "Здесь пусто"}</b>
+      ${state.search.trim() ? "Попробуй другой запрос или сбрось поиск." : "На этой доске нет задач, назначенных на тебя."}</div>`;
+    return;
+  }
+
+  const byProject = {};
+  for(const t of list){ (byProject[t.project] = byProject[t.project] || []).push(t); }
+  const groups = PROJECTS.filter(p => byProject[p.id]).map(p => ({ name:p.name, items:byProject[p.id] }));
+
+  $("#taskList").innerHTML = groups.map(g => `
+    <div class="grp"><span>${esc(g.name)}</span><span class="c">${g.items.length}</span></div>
+    ${g.items.map(rowHtml).join("")}
+  `).join("");
+}
+
+/* ═══════════ деталь ═══════════ */
+function renderDetail(){
+  const t = TASKS[state.selected];
+  const host = $("#detail");
+  if(!t){ host.innerHTML = `<div class="empty" style="margin:auto"><b>Выбери задачу</b>Слева список, справа будет она.</div>`; return; }
+
+  const code = t.branch ? `
+    <div class="codewrap">
+      <div class="h"><span>Код по ключу</span><span>ветка, коммиты, MR</span></div>
+      <a class="branchline" href="#" data-branch>
+        <svg width="11" height="11" viewBox="0 0 11 11" fill="none" aria-hidden="true">
+          <circle cx="2.8" cy="2.6" r="1.5" stroke="currentColor" stroke-width="1.1"/>
+          <circle cx="2.8" cy="8.4" r="1.5" stroke="currentColor" stroke-width="1.1"/>
+          <circle cx="8.2" cy="2.6" r="1.5" stroke="currentColor" stroke-width="1.1"/>
+          <path d="M2.8 4.1v2.8M8.2 4.1c0 2.2-2 2.6-3.6 3" stroke="currentColor" stroke-width="1.1"/>
+        </svg>
+        <span class="m" translate="no">${esc(t.branch)}</span>
+      </a>
+      <div class="commits">${t.commits.map(([m,ago]) =>
+        `<div class="cm"><span class="msg">${esc(m)}</span><span class="t">${ago}</span></div>`).join("")}</div>
+    </div>` : `
+    <div class="codewrap">
+      <div class="h"><span>Код по ключу</span><span>ветка, коммиты, MR</span></div>
+      <div style="font-size:11.5px;color:#6b6b75;padding:4px 0 2px">Веток и коммитов по ключу нет.</div>
+    </div>`;
+
+  const epic = t.epic ? `
+    <div class="epicrow">
+      <span class="el">Эпик</span>
+      <a href="#" data-epic title="Откроется в Jira">
+        <span class="k mono" translate="no">${t.epic.key}</span>
+        <span>${esc(t.epic.summary)}</span>
+        <svg width="9" height="9" viewBox="0 0 11 11" fill="none" aria-hidden="true" style="color:#5f5f69">
+          <path d="M4 2H2.2A1.2 1.2 0 0 0 1 3.2v5.6A1.2 1.2 0 0 0 2.2 10h5.6A1.2 1.2 0 0 0 9 8.8V7" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/>
+          <path d="M6.5 1H10v3.5M10 1 5.5 5.5" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </a>
+      ${t.epic.mine ? "" : `<span class="notme">эпик не на тебе</span>`}
+    </div>` : "";
+
+  host.innerHTML = `
+    <div class="d-head">
+      <div class="crumb">
+        <span class="mono" translate="no">${t.key}</span><span>·</span>
+        <span>${esc(t.projectName)}</span>
+        ${t.mine === false ? `<span>·</span><span style="color:#c2c2cc">${esc(t.author)}</span>` : ""}
+        <span class="sp"></span>
+        <div class="statuswrap">
+          <button class="stbtn" id="stBtn" aria-haspopup="listbox" aria-expanded="false">
+            <span class="dot ${dotClass(t.status)}"></span><span class="${statusClass(t.status)}">${esc(t.status)}</span>
+            <svg class="cr" width="8" height="8" viewBox="0 0 8 8" fill="none" aria-hidden="true">
+              <path d="M1.5 3 4 5.5 6.5 3" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+          <div class="menu" id="stMenu" role="listbox" aria-label="Перевести статус" hidden>
+            ${(t.transitions || TRANSITIONS).map(s => `<button class="mi" role="option" data-status="${s}" aria-selected="${s===t.status}">
+              <span class="dot ${dotClass(s)}"></span><span class="${statusClass(s)}">${s}</span>
+              ${s===t.status?`<svg class="chk" width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true"><path d="M1.7 5.2 3.9 7.4 8.3 2.9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`:""}
+            </button>`).join("")}
+            <div class="sep"></div>
+            <button class="mi muted" data-jira>Открыть переходы в Jira…</button>
+          </div>
+        </div>
+        <button class="ghost" data-jira>
+          <svg width="10" height="10" viewBox="0 0 11 11" fill="none" aria-hidden="true">
+            <path d="M4 2H2.2A1.2 1.2 0 0 0 1 3.2v5.6A1.2 1.2 0 0 0 2.2 10h5.6A1.2 1.2 0 0 0 9 8.8V7" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/>
+            <path d="M6.5 1H10v3.5M10 1 5.5 5.5" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Открыть в Jira
+        </button>
+      </div>
+      <h1>${esc(t.title)}</h1>
+      <p class="desc">${t.desc}</p>
+      <div class="facts">${t.facts.map(([l,v,cls]) =>
+        `<div class="fact"><div class="l">${l}</div><div class="v ${cls || (l === "Статус" ? statusClass(t.status) : "")}">${v}</div></div>`).join("")}</div>
+      ${epic}
+    </div>
+    <div class="d-scroll">
+      ${code}
+      <div class="tl">
+        <div class="h">Обсуждение</div>
+        ${t.events.map(([who,what,when]) =>
+          `<div class="ev"><div class="who">${esc(who)}</div><div class="what">${esc(what)}<span class="when">${esc(when)}</span></div></div>`).join("")}
+      </div>
+    </div>
+    <div class="ask-bar">
+      <button class="q" id="askBar">
+        <svg width="11" height="11" viewBox="0 0 11 11" fill="none" aria-hidden="true">
+          <path d="M5.5 1.4 6.9 4.1l3 .4-2.2 2.1.5 3-2.7-1.4-2.7 1.4.5-3L1.1 4.5l3-.4z" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/>
+        </svg>
+        ${t.mine === false ? "Сделать ревью этого MR" : "Спросить по задаче"}
+      </button>
+      <button class="go" id="askGo">${t.mine === false ? "Ревью" : "Спросить"}</button>
+    </div>
+  `;
+}
+
+/* ═══════════ действия ═══════════ */
+function select(view){
+  if(view.type === "settings"){ openSettings(); return; }
+  state.view = view;
+  const list = currentTasks();
+  if(list.length && !list.some(t => t.key === state.selected)) state.selected = list[0].key;
+  renderAll();
+}
+
+function selectTask(key){
+  if(!$("#assistantHost").hidden) closeAssistant();
+  state.selected = key;
+  $$(".row").forEach(r => r.classList.toggle("on", r.dataset.key === key));
+  renderDetail();
+}
+
+function setStatus(key, status){
+  const t = TASKS[key];
+  if(!t || t.status === status) return;
+  t.status = status;
+  closeMenu();
+  renderList(); renderDetail(); renderSidebar();
+  toast(`${key} → <b>${status}</b>`);
+}
+
+function openStatusMenu(){
+  const m = $("#stMenu"); if(!m) return;
+  m.hidden = false;
+  $("#stBtn").setAttribute("aria-expanded","true");
+}
+function closeMenu(){
+  const m = $("#stMenu"); if(!m) return;
+  m.hidden = true; $("#stBtn")?.setAttribute("aria-expanded","false");
+}
+
+
+/* ═══════════ ревью ═══════════ */
+function reviewCardHtml(t){
+  const r = t.review;
+  if(r.blocked){
+    return `<div class="rev">
+      <div class="rev-h"><span class="ci bad"><span class="dot" style="background:var(--warn)"></span>не отмечено</span>
+        ${esc(t.qa.at)} · ${esc(t.qa.by)} · ${esc(t.mr.num)} → ${esc(t.mr.target)}</div>
+      <p style="margin-top:8px">${r.reason}</p>
+      <div class="rev-note">Принесу разбор, когда появится отметка о проверке — или скажи, и разберу код как есть, без гарантий.</div>
+    </div>`;
+  }
+  return `<div class="rev">
+    <div class="rev-h"><span class="ci good"><span class="dot" style="background:var(--good)"></span>проверено вручную</span>
+      ${esc(t.qa.by)}, ${esc(t.qa.at)} · ${esc(t.mr.num)} → ${esc(t.mr.target)} · ${r.files} файла · +${r.plus} −${r.minus}</div>
+    <div class="rev-note" style="margin-top:8px">Проверила: ${esc(t.qa.note)}</div>
+    <p style="margin-top:9px">${r.summary}</p>
+    <div class="rev-sec">Стоит посмотреть</div>
+    <ol class="rev-list">${r.points.map(([where,text]) =>
+      `<li><b class="mono" translate="no">${esc(where)}</b> — ${text}</li>`).join("")}</ol>
+    <div class="rev-sec">Вопросы автору</div>
+    <ul class="rev-q">${r.questions.map(q => `<li>${esc(q)}</li>`).join("")}</ul>
+  </div>`;
+}
+
+function openReview(){
+  const t = TASKS[state.selected];
+  state.pendingOpener = `Сделай ревью ${t.key}`;
+  openAssistant({skipAnswer:true});
+  if($("#chat").querySelector(".rev")) return;
+  const typing = document.createElement("div");
+  typing.className = "typing"; typing.innerHTML = "<i></i><i></i><i></i>";
+  $("#chat").append(typing); scrollChat();
+  setTimeout(() => {
+    typing.remove();
+    const el = document.createElement("div");
+    el.className = "ans";
+    el.innerHTML = reviewCardHtml(t);
+    $("#chat").append(el); scrollChat();
+  }, 700);
+}
+
+function reviewAnswer(q, t){
+  const r = t.review;
+  if(r.blocked) return { text:r.reason, foot:"<span>1</span> комментарии " + (t.key||"") };
+  if(/тест|провер|ручн|qa/i.test(q)) return { text:"Марина проверяла руками три сценария: нулевой лимит, отрицательный и пустую очередь. В диффе не видно, что проверялась <b>очередь без имени</b> — а именно там была правка. Это стоит переспросить.", foot:"<span>1</span> комментарий Марины · <span>2</span> queue.ts:12" };
+  if(/риск|опасн|слом|прод/i.test(q)) return { text:"Самый неприятный — <b>boot.ts:7</b>: ошибка конфига логируется как warning, и воркер продолжает старт. С названием «валидация» это не сходится, и на проде это тихая деградация.", foot:"<span>1</span> boot.ts:7 · <span>2</span> diff MR " + t.mr.num };
+  if(/что|итог|вердикт|можно|брать/i.test(q)) return { text:"В целом менять можно, но три пункта выше я бы закрыл до мерджа. Больше всего вопросов к нулевому таймауту и к молчаливому warning при ошибке конфига.", foot:"<span>1</span> 4 файла, +126 −34" };
+  return { text:"Смотри разбор выше: три точки в диффе и два вопроса автору. Могу разобрать любой пункт подробнее — спроси про файл или строку.", foot:"<span>1</span> MR " + t.mr.num };
+}
+
+/* ═══════════ ассистент ═══════════ */
+function renderAssistant(){
+  const t = TASKS[state.selected];
+  $("#assistantHost").innerHTML = `
+      <div class="ahead">
+        <div class="mark" aria-hidden="true">
+          <svg width="11" height="11" viewBox="0 0 11 11" fill="none">
+            <path d="M2 8.6 5.5 2l3.5 6.6" stroke="#c9c9d4" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M3.4 6.6h4.2" stroke="#c9c9d4" stroke-width="1.1" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="n">Ассистент</div>
+        <div class="c mono" translate="no">${t.key}</div>
+        <button class="x" id="closeA" aria-label="Закрыть ассистента">✕</button>
+      </div>
+      <div class="chat" id="chat"></div>
+      <form class="composer" id="askForm">
+        <input id="askInput" aria-label="Спросить по задаче" placeholder="Спросить ещё…" autocomplete="off">
+        <button class="send" aria-label="Отправить" type="submit">
+          <svg width="11" height="11" viewBox="0 0 11 11" fill="none" aria-hidden="true">
+            <path d="M1.5 5.5h7M6 2.8l2.7 2.7L6 8.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </form>`;
+  $("#closeA").addEventListener("click", closeAssistant);
+  $("#askForm").addEventListener("submit", e => { e.preventDefault(); ask($("#askInput").value); });
+}
+
+
+const ANSWERS = [
+  { re:/почему|висит|давно|стоит/i, text:
+    "В Jira тишина с 12 ноября, но в коде работа шла: три коммита в <b>feature/ABC-412-retries</b><sup>1</sup>, последний — два дня назад. Это похоже не на «зависла», а на <b>не довезли до ревью</b>: ветка готова, MR не открыт<sup>2</sup>.",
+    foot:"<span>1</span> 12 ноя, комментарий Марины · <span>2</span> MR по ключу не найден" },
+  { re:/что делать|дальше|план|шаг/i, text:
+    "Открыть MR и перевести в Review. Код в ветке готов, последний коммит — <b>test: batch retry case</b>, тест на этот случай уже есть. Статус можно сменить прямо в шапке.",
+    foot:"<span>1</span> ветка feature/ABC-412-retries · <span>2</span> 3 коммита" },
+  { re:/кто|марина|люди/i, text:
+    "В задаче двое: ты и Марина. Она оставила лог 12 ноября и воспроизвела баг на стейдже, после этого в Jira никого не было.",
+    foot:"<span>1</span> 12 ноя, комментарий Марины" },
+  { re:/код|ветк|коммит/i, text:
+    "Ветка <b>feature/ABC-412-retries</b> отведена от main, три коммита, последний два дня назад. В main эта ветка ещё не влита.",
+    foot:"<span>1</span> git log по ключу · <span>2</span> MR не найден" }
+];
+function answerFor(q){
+  const t = TASKS[state.selected];
+  if(t.mine === false && t.review) return reviewAnswer(q, t);
+  const found = ANSWERS.find(a => a.re.test(q));
+  if(found) return found;
+  return { text:`По ${t.key} в Jira ${t.status.toLowerCase()}, в коде ${t.commits.length ? t.commits.length + " " + plural(t.commits.length,"коммит","коммита","коммитов") : "движения нет"}. Спроси конкретнее — например, «что делать дальше».`,
+           foot:"<span>1</span> снимок Jira и git на 10:42" };
+}
+function addMe(text){
+  const el = document.createElement("div"); el.className = "me"; el.textContent = text;
+  $("#chat").append(el); scrollChat();
+}
+function addAns(a){
+  const el = document.createElement("div"); el.className = "ans";
+  el.innerHTML = `${a.text}<div class="foot">${a.foot}</div>`;
+  $("#chat").append(el); scrollChat();
+}
+function scrollChat(){ const c = $("#chat"); if(c) c.scrollTop = c.scrollHeight; }
+function ask(q){
+  if(!q.trim()) return;
+  addMe(q); $("#askInput").value = "";
+  const typing = document.createElement("div");
+  typing.className = "typing"; typing.innerHTML = "<i></i><i></i><i></i>";
+  $("#chat").append(typing); scrollChat();
+  setTimeout(() => { typing.remove(); addAns(answerFor(q)); }, 650);
+}
+function openAssistant(opts){
+  opts = opts || {};
+  const host = $("#assistantHost");
+  $("#win").classList.add("wide");
+  renderAssistant();
+  host.hidden = false;
+  if(!$("#chat").children.length){
+    const first = state.pendingOpener || (TASKS[state.selected].mine === false ? "Что тут в коде?" : "Почему она висит уже неделю?");
+    state.pendingOpener = null;
+    addMe(first);
+    if(!opts.skipAnswer){
+      const typing = document.createElement("div");
+      typing.className = "typing"; typing.innerHTML = "<i></i><i></i><i></i>";
+      $("#chat").append(typing); scrollChat();
+      setTimeout(() => { typing.remove(); addAns(answerFor(first)); }, 600);
+    }
+  }
+  setTimeout(() => $("#askInput")?.focus(), 60);
+}
+function closeAssistant(){ $("#assistantHost").hidden = true; $("#win").classList.remove("wide"); }
+
+/* ═══════════ окно и поповер ═══════════ */
+function openWindow(){
+  const w = $("#win");
+  w.hidden = false; w.classList.remove("anim"); void w.offsetWidth; w.classList.add("anim");
+}
+function closeWindow(){ $("#win").hidden = true; toast("Окно закрыто — открой его из менюбара"); }
+
+function togglePopover(show){
+  const p = $("#popover");
+  const next = show ?? p.hidden;
+  p.hidden = !next;
+  $("#tray").setAttribute("aria-expanded", String(next));
+  if(next){
+    renderPopover();
+    p.classList.remove("anim"); void p.offsetWidth; p.classList.add("anim");
+  }
+}
+function renderPopover(){
+  $("#popDigest").innerHTML = DIGEST.map(d =>
+    `<li data-key="${d.key}"><span class="k mono" translate="no">${d.key}</span><span>${esc(d.text)}</span></li>`).join("");
+  $("#popList").innerHTML = Object.values(TASKS).map(t =>
+    `<button class="prow" data-key="${t.key}">
+      <span class="k mono" translate="no">${t.key}</span>
+      <span class="t">${esc(t.title)}</span>
+      <span class="s">${t.ago}</span>
+    </button>`).join("");
+}
+
+
+/* ═══════════ настройки ═══════════ */
+const SETTINGS_CONTENT = {
+  projects: `
+    <div class="set-h">Проекты</div>
+    <div class="card">
+      <div class="top"><span class="av">A</span><span class="nm">ABC · Payments</span></div>
+      <div class="meta">
+        <span><span class="k">Jira</span> abc.atlassian.net</span>
+        <span><span class="k">Авторизация</span> Basic, токен в Keychain</span>
+        <span><span class="k">Фильтр</span> <span class="mono">project = ABC</span></span>
+      </div>
+      <div class="meta">
+        <span><span class="k">Доски</span> Sprint 42 · Backlog · Планы</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="top"><span class="av">P</span><span class="nm">PROJ · Platform</span></div>
+      <div class="meta">
+        <span><span class="k">Jira</span> jira.proj.dev</span>
+        <span><span class="k">Авторизация</span> PAT, токен в Keychain</span>
+        <span><span class="k">Фильтр</span> <span class="mono">project = PROJ</span></span>
+      </div>
+      <div class="meta"><span><span class="k">Доски</span> Platform</span></div>
+    </div>
+    <button class="addbtn">Добавить проект</button>
+    <div class="set-h">Синхронизация</div>
+    <div class="row-line"><span class="lbl">Последний опрос</span><span class="ok">10:42, без ошибок</span><button class="btn">Обновить сейчас</button></div>
+    <div class="row-line"><span class="lbl">Следующий</span><span style="color:#7c7c86">через 3 минуты</span></div>
+    <div class="set-note">Доски подтягиваются из Jira: у каждой свой JQL. Одна задача может быть в двух досках — это нормально.</div>
+  `,
+  repos: `
+    <div class="set-h">Репозитории</div>
+    <div class="card">
+      <div class="top"><span class="nm mono">~/dev/abc-payments</span></div>
+      <div class="meta">
+        <span><span class="k">Хост</span> github.com/acme/abc-payments</span>
+        <span><span class="k">Интеграционная ветка</span> <span class="mono">develop</span></span>
+        <span class="ok">токен есть</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="top"><span class="nm mono">~/dev/proj-platform</span></div>
+      <div class="meta">
+        <span><span class="k">Хост</span> github.com/acme/proj-platform</span>
+        <span><span class="k">Интеграционная ветка</span> <span class="mono">develop</span></span>
+        <span class="ok">токен есть</span>
+      </div>
+    </div>
+    <div class="set-note">Приложение только читает: <span class="mono">fetch</span>, ветки, коммиты, дифф. Интеграционная ветка задаёт, какие MR попадают в ревью.</div>
+  `,
+  ai: `
+    <div class="set-h">Модель</div>
+    <div class="row-line"><span class="lbl">Endpoint</span><input type="text" value="https://api.deepseek.com/v1" spellcheck="false"></div>
+    <div class="row-line"><span class="lbl">Модель</span><input type="text" value="deepseek-chat" spellcheck="false"></div>
+    <div class="row-line"><span class="lbl">Ключ</span><input type="text" value="••••••••••••••••" spellcheck="false" autocomplete="off"><button class="btn">Проверить</button></div>
+    <div class="set-h">Что можно ассистенту</div>
+    <label class="chk"><input type="checkbox" checked> Читать файлы кода по запросу</label>
+    <label class="chk"><input type="checkbox" checked> Отправлять дифф MR в модель при ревью</label>
+    <label class="chk"><input type="checkbox" checked> Спрашивать подтверждение перед сменой статуса</label>
+    <div class="set-note">Нужен tool calling: без него ассистент выключится, а дайджест продолжит работать. Ключ хранится в Keychain, в базу не попадает.</div>
+  `,
+  notify: `
+    <div class="set-h">Опрос</div>
+    <div class="row-line"><span class="lbl">Jira и git</span><select><option>каждые 5 минут</option><option>каждые 2 минуты</option><option>каждые 15 минут</option></select></div>
+    <div class="row-line"><span class="lbl">Окно агрегации</span><select><option>5 минут</option><option>15 минут</option></select></div>
+    <div class="set-h">Когда беспокоить</div>
+    <div class="row-line"><span class="lbl">Уровень</span><select><option>Баннер</option><option>Только бейдж</option><option>Со звуком</option></select></div>
+    <label class="chk"><input type="checkbox" checked> Тихие часы 22:00 – 08:00</label>
+    <label class="chk"><input type="checkbox" checked> Не уведомлять о том, что я уже открыл</label>
+    <div class="set-note">Первый запуск тихий: всё, что есть, — это база, а не изменения.</div>
+  `
+};
+
+function openSettings(tab){
+  $("#settings").hidden = false;
+  setTab(tab || "projects");
+}
+function closeSettings(){ $("#settings").hidden = true; }
+function setTab(tab){
+  $$("#setNav button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+  $("#setContent").innerHTML = SETTINGS_CONTENT[tab] || "";
+}
+$("#setNav").addEventListener("click", e => {
+  const b = e.target.closest("button[data-tab]"); if(b) setTab(b.dataset.tab);
+});
+$("#closeSet").addEventListener("click", closeSettings);
+$("#settings").addEventListener("click", e => { if(e.target.id === "settings") closeSettings(); });
+
+/* ═══════════ мелочи ═══════════ */
+let toastTimer;
+function toast(html){
+  const el = $("#toast");
+  el.innerHTML = `<span class="dot g" aria-hidden="true"></span>${html}`;
+  el.hidden = false; el.classList.remove("anim"); void el.offsetWidth; el.classList.add("anim");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 2400);
+}
+
+function renderAll(){ renderSidebar(); renderList(); renderDetail(); }
+
+/* ═══════════ события ═══════════ */
+$("#sidebar").addEventListener("click", e => {
+  const proj = e.target.closest(".proj");
+  if(proj){
+    const id = proj.dataset.proj;
+    if(state.openProjects.has(id)) state.openProjects.delete(id); else state.openProjects.add(id);
+    state.view = { type:"project", id };
+    renderAll();
+    return;
+  }
+  const btn = e.target.closest("[data-view]");
+  if(!btn) return;
+  const [type, id] = btn.dataset.view.split(":");
+  select({ type, id: id || null });
+});
+
+$("#taskList").addEventListener("click", e => {
+  const row = e.target.closest(".row"); if(row) selectTask(row.dataset.key);
+});
+$("#digestList").addEventListener("click", e => {
+  const li = e.target.closest("li"); if(!li) return;
+  selectTask(li.dataset.key);
+});
+
+$("#detail").addEventListener("click", e => {
+  if(e.target.closest("#stBtn")){
+    const m = $("#stMenu");
+    if(m.hidden) openStatusMenu(); else closeMenu();
+    return;
+  }
+  const mi = e.target.closest(".mi[data-status]");
+  if(mi){ setStatus(state.selected, mi.dataset.status); return; }
+  if(e.target.closest("[data-jira]")){ toast("Открылось бы в Jira: <b>" + state.selected + "</b>"); return; }
+  if(e.target.closest("[data-epic]")){
+    e.preventDefault();
+    toast("Открылось бы в браузере: <b>" + TASKS[state.selected].epic.key + "</b>");
+    return;
+  }
+  if(e.target.closest("#askBar") || e.target.closest("#askGo")){
+    if(TASKS[state.selected].mine === false) openReview(); else openAssistant();
+    return;
+  }
+  if(!e.target.closest(".statuswrap")) closeMenu();
+});
+
+
+
+$("#tray").addEventListener("click", e => { e.stopPropagation(); togglePopover(); });
+$("#openWin").addEventListener("click", () => { togglePopover(false); openWindow(); });
+$("#popRefresh").addEventListener("click", () => { toast("Опрос Jira и git…"); });
+$("#popover").addEventListener("click", e => {
+  const item = e.target.closest("[data-key]");
+  if(!item) return;
+  state.selected = item.dataset.key;
+  state.view = { type:"all", id:null };
+  togglePopover(false); openWindow(); renderAll();
+});
+$("#closeWin").addEventListener("click", closeWindow);
+$("#searchInput").addEventListener("input", e => { state.search = e.target.value; renderList(); });
+$("#askTop").addEventListener("click", () => { openAssistant(); });
+
+document.addEventListener("click", e => {
+  const p = $("#popover");
+  if(!p.hidden && !p.contains(e.target) && !$("#tray").contains(e.target)) togglePopover(false);
+  const m = $("#stMenu");
+  if(m && !m.hidden && !e.target.closest(".statuswrap")) closeMenu();
+});
+document.addEventListener("keydown", e => {
+  if(e.key === "Escape"){
+    if(!$("#assistant")?.hidden){ closeAssistant(); return; }
+    if($("#stMenu") && !$("#stMenu").hidden){ closeMenu(); return; }
+    if(!$("#settings").hidden){ closeSettings(); return; }
+    if(!$("#popover").hidden){ togglePopover(false); return; }
+  }
+  if((e.metaKey||e.ctrlKey) && e.key.toLowerCase() === "k"){ e.preventDefault(); $("#searchInput").focus(); }
+  if((e.metaKey||e.ctrlKey) && e.key === ","){ e.preventDefault(); openSettings(); }
+});
+
+/* ═══════════ старт ═══════════ */
+renderAll();
+renderPopover();
+const params = new URLSearchParams(location.search);
+const view = params.get("view");
+if(view === "assistant"){ setTimeout(openAssistant, 120); }
+if(view === "board"){ state.view = { type:"board", id:"ABC-s42" }; renderAll(); }
+if(view === "menu"){ setTimeout(openStatusMenu, 150); }
+if(view === "popover"){ setTimeout(() => togglePopover(true), 120); }
+if(view === "settings"){ setTimeout(() => openSettings("projects"), 150); }
+if(view === "settings-ai"){ setTimeout(() => openSettings("ai"), 150); }
+
+
+if(view === "review"){ state.view = {type:"review", id:null}; state.selected = "ABC-455"; renderAll(); }
+if(view === "projmenu"){ state.view = {type:"review", id:null}; state.selected = "PROJ-92"; renderAll(); setTimeout(openStatusMenu, 150); }
+if(view === "projtask"){ state.view = {type:"review", id:null}; state.selected = "PROJ-92"; renderAll(); }
+if(view === "reviewchat"){ state.view = {type:"review", id:null}; state.selected = "ABC-455"; renderAll(); setTimeout(openReview, 150); }
+
+
+</script>
+
+<style>
+/* ═══════════ варианты ═══════════ */
+.v1 .list-h{padding:11px 16px 6px}
+.v1 .digest{padding:7px 10px;margin:4px 6px 2px}
+.v1 .digest ul{gap:4px}
+.v1 .digest li{font-size:10.5px}
+.v1 .grp{padding:9px 6px 3px}
+.v1 .row{padding:6px 8px;row-gap:3px}
+.v1 .row .ti{font-size:12px}
+.v1 .row .m{font-size:10px}
+.v1 .row .ago{font-size:9px}
+
+.v2 .st-todo,.v2 .st-progress,.v2 .st-done{color:#c9c9d1}
+.v2 .stbtn span:not(.dot):not(.cr){color:#cfcfd7}
+.v2 .menu .mi span:not(.dot){color:#cfcfd7}
+.v2 .ci.bad{color:#8f8f99;border-color:#2a2a32}
+.v2 .fact .v.w{color:#bdbdbd}
+.v2 .epicrow .notme{color:#6b6b75;border-color:#232329}
+
+.v3 .digest{display:none !important}
+.v3 .reason{display:block;margin-top:4px;font-size:10.5px;line-height:1.35;color:#8f8f99}
+.v3 .row.on .reason{color:#c9a06d}
+.v3 .row .m{display:none}
+.v3 .row.on{background:#1e1a13;box-shadow:inset 2px 0 0 var(--warn)}
+.v3 .now{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--warn);
+  font-weight:600;margin:12px 6px 2px}
+
+.v4 .body{grid-template-columns:212px 392px 1fr}
+.v4 .row .ti{font-size:13.5px}
+.v4 .row{padding:11px 8px}
+.v4 .row .m{font-size:11px}
+.v4 .digest li{font-size:12px}
+.v4 .grp{font-size:10px}
+</style>
+
+<script>
+(function(){
+  const v = new URLSearchParams(location.search).get("v");
+  if(!v) return;
+  document.body.classList.add("v" + v);
+
+  if(v === "3"){
+    const REASON = {
+      "ABC-412":"3 коммита, статус стоит с 12 ноя",
+      "PROJ-88":"6 дней без движения в коде и Jira",
+      "ABC-390":"Марина → Review, вчера 19:04",
+      "ABC-401":"бэклог, кода нет"
+    };
+    const stamp = () => {
+      const host = document.querySelector("#taskList");
+      if(!host) return;
+      host.querySelectorAll(".row").forEach((row, i) => {
+        if(row.querySelector(".reason")) return;
+        const k = row.dataset.key;
+        const r = REASON[k];
+        if(r){
+          const el = document.createElement("span");
+          el.className = "reason";
+          el.textContent = r;
+          row.appendChild(el);
+        }
+      });
+      if(!document.querySelector(".now") && host.querySelector(".row")){
+        const n = document.createElement("div");
+        n.className = "now";
+        n.textContent = "Требует внимания";
+        host.insertBefore(n, host.firstChild);
+      }
+    };
+    setTimeout(stamp, 60);
+    setTimeout(stamp, 400);
+  }
+})();
+</script>
+</body>
+</html>

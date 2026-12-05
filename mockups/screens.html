@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#0a0a0c">
+<meta name="color-scheme" content="dark">
+<title>Cockpit — экраны</title>
+<style>
+  :root{
+    --bg:#121216;
+    --panel:rgba(32,32,38,.78);
+    --panel-solid:#1e1e23;
+    --stroke:rgba(255,255,255,.09);
+    --stroke-soft:rgba(255,255,255,.05);
+    --text:#f0f0f3;
+    --dim:#93939c;
+    --faint:#8f8f98;
+    --accent:#5b9dff;
+    --warn:#f0a53a;
+    --ok:#5cc98a;
+    --bad:#ff6b5e;
+    --radius:16px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  :focus-visible{outline:2px solid #7fb0ff;outline-offset:2px;border-radius:8px}
+  button,a{-webkit-tap-highlight-color:transparent}
+  html,body{background:#0a0a0c;color:var(--text);color-scheme:dark;overflow-x:hidden;
+    font-family:-apple-system,"SF Pro Text","Inter",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;}
+  .stage{
+    width:1820px;height:706px;padding:48px 60px;display:grid;
+    grid-template-columns:400px 760px 420px;gap:56px;
+    background:
+      radial-gradient(900px 600px at 12% 8%, #2a3a63 0%, transparent 60%),
+      radial-gradient(800px 700px at 95% 100%, #4a2b46 0%, transparent 55%),
+      linear-gradient(160deg,#0b0d14 0%,#0a0a0c 60%);
+  }
+  .col{position:relative;z-index:1}
+
+  /* ---------- общий «стеклянный» вид ---------- */
+  .glass{
+    background:linear-gradient(180deg, rgba(44,44,52,.82), rgba(26,26,31,.86));
+    border:1px solid var(--stroke);
+    border-radius:var(--radius);
+    box-shadow:0 40px 80px rgba(0,0,0,.55), 0 2px 0 rgba(255,255,255,.06) inset;
+    backdrop-filter:blur(40px) saturate(140%);
+  }
+
+  /* ---------- менюбар ---------- */
+  .menubar{
+    height:34px;display:flex;align-items:center;justify-content:space-between;
+    padding:0 14px;font-size:12.5px;color:rgba(255,255,255,.82);
+    background:rgba(18,18,22,.55);border-bottom:1px solid var(--stroke-soft);
+    border-radius:16px 16px 0 0;
+  }
+  .menubar .right{display:flex;gap:12px;align-items:center;color:rgba(255,255,255,.7)}
+  .badge-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);display:inline-block;margin-left:5px}
+
+  /* ---------- поповер ---------- */
+  .popover{padding-bottom:10px;overflow:hidden}
+  .pop-head{padding:14px 16px 8px;display:flex;align-items:baseline;gap:8px}
+  .pop-head .t{font-size:15px;font-weight:600;letter-spacing:-.01em}
+  .pop-head .s{font-size:11.5px;color:var(--faint)}
+  .pop-head .grow{flex:1}
+
+  .digest{
+    margin:6px 12px 10px;padding:12px 13px;border-radius:12px;
+    background:linear-gradient(180deg, rgba(240,165,58,.13), rgba(240,165,58,.06));
+    border:1px solid rgba(240,165,58,.22);
+  }
+  .digest .dh{display:flex;align-items:center;gap:7px;font-size:11px;
+    letter-spacing:.04em;text-transform:uppercase;color:var(--warn);font-weight:600}
+  .digest ul{list-style:none;margin-top:8px;display:flex;flex-direction:column;gap:7px}
+  .digest li{font-size:12.5px;line-height:1.35;color:#e7e7ea;display:flex;gap:8px}
+  .digest li b{color:#fff;font-weight:600}
+  .digest li .k{color:var(--warn);font-variant-numeric:tabular-nums;flex:none;white-space:nowrap}
+
+  .sec{padding:4px 16px 0}
+  .sec-h{font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--faint);
+    font-weight:600;padding:10px 0 6px;display:flex;justify-content:space-between}
+  .sec-h span:last-child{color:#85858f;font-weight:500;letter-spacing:0;text-transform:none;font-size:11px}
+
+  .row{display:block;width:calc(100% + 8px);text-align:left;font:inherit;color:inherit;
+    background:none;border:0;cursor:pointer;padding:9px 10px;border-radius:10px;margin:0 -4px}
+  .row:hover{background:rgba(255,255,255,.04)}
+  .row + .row{border-top:1px solid var(--stroke-soft);border-radius:0;margin-top:2px}
+  .row-top{display:flex;gap:8px;align-items:center}
+  .key{font-size:11px;font-weight:600;color:var(--accent);font-variant-numeric:tabular-nums;
+    letter-spacing:.01em;flex:none}
+  .rt{font-size:12.5px;color:#e9e9ec;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .row-meta{display:flex;gap:7px;align-items:center;margin-top:4px;font-size:11px;color:var(--faint)}
+  .chip{display:inline-flex;align-items:center;gap:5px;padding:1px 7px;border-radius:20px;
+    font-size:10.5px;border:1px solid var(--stroke);color:var(--dim);background:rgba(255,255,255,.03)}
+  .chip.warn{color:var(--warn);border-color:rgba(240,165,58,.28);background:rgba(240,165,58,.08)}
+  .chip.ok{color:var(--ok);border-color:rgba(92,201,138,.26);background:rgba(92,201,138,.08)}
+  .chip.quiet{color:var(--faint)}
+  .branch{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:10.5px;color:#8fa3c0}
+  .dot{width:5px;height:5px;border-radius:50%;background:var(--faint);display:inline-block}
+  .dot.warn{background:var(--warn)} .dot.ok{background:var(--ok)} .dot.accent{background:var(--accent)}
+
+  /* ---------- окно задачи ---------- */
+  .window{width:100%;overflow:hidden}
+  .wbar{height:42px;display:flex;align-items:center;gap:8px;padding:0 14px;
+    border-bottom:1px solid var(--stroke-soft);background:rgba(28,28,33,.5)}
+  .lights{display:flex;gap:7px}
+  .lights i{width:11px;height:11px;border-radius:50%;display:block}
+  .lights i:nth-child(1){background:#ff5f57}.lights i:nth-child(2){background:#febc2e}
+  .lights i:nth-child(3){background:#28c840}
+  .wtitle{font-size:12px;color:var(--dim);margin-left:8px}
+  .wbody{display:grid;grid-template-columns:1fr 300px;gap:0}
+  .main{padding:22px 24px 26px}
+  .eyebrow{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+  .eyebrow .key{font-size:12px}
+  .status{font-size:10.5px;padding:2px 8px;border-radius:6px;background:rgba(91,157,255,.14);
+    color:#8ab6ff;border:1px solid rgba(91,157,255,.25)}
+  h1{font-size:21px;font-weight:600;letter-spacing:-.02em;line-height:1.25;margin-bottom:14px}
+  .desc{font-size:12.5px;line-height:1.6;color:#b9b9c1;max-width:52ch}
+  .desc b{color:#e7e7ea;font-weight:600}
+
+  .facts{display:flex;gap:26px;margin-top:22px;padding-top:18px;border-top:1px solid var(--stroke-soft)}
+  .fact .l{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);margin-bottom:4px}
+  .fact .v{font-size:13px;color:#e3e3e7;white-space:nowrap}
+  .fact .v.warn{color:var(--warn)}
+
+  .side{border-left:1px solid var(--stroke-soft);padding:22px 20px;background:rgba(0,0,0,.14)}
+  .side h2{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--faint);
+    font-weight:600;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
+  .side h2 .n{color:#55555e;font-weight:500;letter-spacing:0;text-transform:none;font-size:11px}
+
+  .codewrap{display:flex;flex-direction:column;gap:12px}
+  .cgroup .cl{font-size:10.5px;color:var(--faint);margin-bottom:5px}
+  .clink{display:flex;align-items:center;gap:8px;padding:8px 9px;border-radius:9px;text-decoration:none;color:inherit;
+    background:rgba(255,255,255,.035);border:1px solid var(--stroke-soft);font-size:11.5px}
+  .clink .ic{width:14px;height:14px;border-radius:4px;background:rgba(91,157,255,.18);
+    border:1px solid rgba(91,157,255,.3);flex:none;display:flex;align-items:center;justify-content:center;
+    font-size:8px;color:#9cc0ff}
+  .clink .m{color:#d9d9de;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .clink .t{margin-left:auto;color:var(--faint);font-size:10.5px;flex:none}
+  .mono{font-family:ui-monospace,"SF Mono",Menlo,monospace}
+
+  .ask{width:100%;font:inherit;cursor:pointer;margin-top:16px;display:flex;align-items:center;justify-content:center;gap:8px;
+    height:36px;border-radius:10px;background:linear-gradient(180deg,#3f6fd8,#335ec0);
+    border:1px solid rgba(255,255,255,.16);font-size:12.5px;font-weight:600;color:#fff;
+    box-shadow:0 6px 18px rgba(51,94,192,.35)}
+  .ask .sp{width:12px;height:12px;border-radius:50%;
+    background:conic-gradient(from 0deg,#fff,#cfe0ff,#fff);opacity:.9}
+
+  .nudge{margin-top:14px;padding:10px 11px;border-radius:10px;font-size:11.5px;line-height:1.4;
+    color:#e9c58c;background:rgba(240,165,58,.09);border:1px solid rgba(240,165,58,.2)}
+
+  .activity{margin-top:20px;padding-top:16px;border-top:1px solid var(--stroke-soft)}
+  .activity .ah2{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--faint);
+    font-weight:600;margin-bottom:10px}
+  .act{display:flex;gap:10px;margin-bottom:9px;font-size:12px;line-height:1.45;color:#a9a9b2}
+  .act .who{color:#e3e3e7;font-weight:600;flex:none}
+  .act .when{color:#8a8a94;font-size:11px;flex:none;margin-left:auto}
+  .act p{flex:1}
+
+  /* ---------- ассистент ---------- */
+  .assist{width:100%;padding:18px 18px 16px}
+  .assist .ah{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+  .assist .ah .av{width:22px;height:22px;border-radius:7px;background:linear-gradient(135deg,#5b9dff,#8a6bf0)}
+  .assist .ah .t{font-size:12.5px;font-weight:600}
+  .assist .ah .s{font-size:11px;color:var(--faint);margin-left:auto}
+  .me{margin-left:auto;max-width:82%;background:rgba(91,157,255,.16);border:1px solid rgba(91,157,255,.22);
+    padding:9px 12px;border-radius:14px 14px 4px 14px;font-size:12.5px;line-height:1.45;color:#e6edff}
+  .ans{margin-top:12px;max-width:94%;background:rgba(255,255,255,.045);border:1px solid var(--stroke-soft);
+    padding:12px 13px;border-radius:14px 14px 14px 4px;font-size:12.5px;line-height:1.55;color:#dcdce2}
+  .ans b{color:#fff;font-weight:600}
+  .src{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px;padding-top:10px;border-top:1px solid var(--stroke-soft)}
+  .src .s{font-size:10.5px;padding:3px 8px;border-radius:20px;border:1px solid var(--stroke);
+    color:var(--dim);background:rgba(255,255,255,.03);display:inline-flex;gap:5px;align-items:center}
+  .src .s .d{width:4px;height:4px;border-radius:50%;background:var(--accent)}
+  .askbar{margin-top:14px;width:100%;font:inherit;height:36px;padding:0 12px;
+    border-radius:10px;background:rgba(255,255,255,.05);border:1px solid var(--stroke);font-size:12px;color:var(--faint)}
+  .askbar::placeholder{color:var(--faint)}
+
+  /* ---------- подписи ---------- */
+  .cap{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8a8a94;
+    margin-bottom:12px;font-weight:600}
+  .stack{display:flex;flex-direction:column;gap:18px}
+  .note{font-size:11.5px;color:#8a8a94;line-height:1.5;margin-top:10px;max-width:44ch}
+</style>
+</head>
+<body>
+<div class="stage">
+
+  <!-- КОЛОНКА 1: поповер -->
+  <div class="col">
+    <div class="cap">Менюбар · поповер</div>
+    <div class="glass popover">
+
+      <div class="menubar">
+        <div aria-hidden="true">⌘</div>
+        <div class="right">
+          <span>пн 10:42</span>
+          <span class="badge-dot" aria-hidden="true"></span>
+          <span aria-hidden="true">▮▮▯</span>
+        </div>
+      </div>
+
+      <div class="pop-head">
+        <div class="t">Что на мне</div>
+        <div class="s">4 задачи · 2 проекта</div>
+        <div class="grow"></div>
+        <div class="chip quiet">⌘R</div>
+      </div>
+
+      <div class="digest" aria-live="polite">
+        <div class="dh">Сегодня, 10:42</div>
+        <ul>
+          <li><span class="k">ABC-412</span><span>три коммита в ветке, а статус не менялся с 12 ноября</span></li>
+          <li><span class="k">PROJ-88</span><span>без движения шесть дней — дольше всего на доске</span></li>
+          <li><span class="k">ABC-390</span><span>перенесли в Review: Марина, вчера в 19:04</span></li>
+        </ul>
+      </div>
+
+      <div class="sec">
+        <div class="sec-h"><span>ABC · Payments</span><span>3</span></div>
+
+        <button class="row"><span class="row-top"><span class="key" translate="no">ABC-412</span><span class="rt" title="Починить ретраи в очереди">Починить ретраи в очереди</span></span><span class="row-meta"><span class="branch" translate="no">feature/ABC-412</span><span class="dot accent" aria-hidden="true"></span><span>3 коммита</span><span>·</span><span>2 дня</span></span></button>
+
+        <button class="row"><span class="row-top"><span class="key" translate="no">ABC-390</span><span class="rt">Экспорт отчёта в CSV</span></span><span class="row-meta"><span class="chip">Review</span><span>MR !212</span><span>·</span><span>1 день</span></span></button>
+
+        <button class="row"><span class="row-top"><span class="key" translate="no">ABC-401</span><span class="rt">Убрать N+1 в биллинге</span></span><span class="row-meta"><span class="chip quiet">To Do</span><span class="dot" aria-hidden="true"></span><span>кода нет</span></span></button>
+      </div>
+
+      <div class="sec">
+        <div class="sec-h"><span>PROJ · Platform</span><span>1</span></div>
+        <button class="row"><span class="row-top"><span class="key" translate="no">PROJ-88</span><span class="rt">Миграция конфигов на Vault</span></span><span class="row-meta"><span class="chip warn">6 дней тишины</span><span class="dot warn" aria-hidden="true"></span><span>кода нет</span></span></button>
+      </div>
+
+    </div>
+    <div class="note">Дайджест сверху. Ниже — только мои задачи, сгруппированные по проекту. У каждой видно, есть ли движение в коде.</div>
+  </div>
+
+  <!-- КОЛОНКА 2: окно задачи -->
+  <div class="col">
+    <div class="cap">Задача</div>
+    <div class="glass window">
+      <div class="wbar">
+        <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="wtitle">Cockpit — ABC-412</div>
+      </div>
+      <div class="wbody">
+        <div class="main">
+          <div class="eyebrow">
+            <span class="key" translate="no">ABC-412</span>
+            <span class="status">In Progress</span>
+          </div>
+          <h1>Починить ретраи в очереди</h1>
+          <p class="desc">
+            После падения воркера задачи теряются: ретрай срабатывает, но
+            <b>только для первого сообщения в пачке</b>. Воспроизводится на стейдже,
+            есть лог и три сообщения от Марины.
+          </p>
+
+          <div class="facts">
+            <div class="fact"><div class="l">Код</div><div class="v">3 коммита · 2 дня</div></div>
+            <div class="fact"><div class="l">Статус</div><div class="v warn">не менялся 8 дней</div></div>
+            <div class="fact"><div class="l">Комментарии</div><div class="v">7</div></div>
+          </div>
+
+          <div class="activity">
+            <div class="ah2">Последнее</div>
+            <div class="act"><span class="who">Марина</span><p>Логи приложила, на стейдже воспроизводится стабильно.</p><span class="when">12 ноя</span></div>
+            <div class="act"><span class="who">Ты</span><p>Похоже на гонку в воркере, копаю. Ретрай срабатывает только на первом сообщении.</p><span class="when">14 ноя</span></div>
+          </div>
+        </div>
+
+        <div class="side">
+          <h2><span>Код</span><span class="n">по ключу</span></h2>
+          <div class="codewrap">
+            <div class="cgroup">
+              <div class="cl">Ветка</div>
+              <a class="clink" href="#"><span class="ic" aria-hidden="true">⑂</span><span class="m mono" translate="no" title="feature/ABC-412-retries">feature/ABC-412-retries</span></a>
+            </div>
+            <div class="cgroup">
+              <div class="cl">Коммиты</div>
+              <a class="clink" href="#"><span class="ic" aria-hidden="true">•</span><span class="m">fix: retry every message in batch</span><span class="t">2д</span></a>
+              <a class="clink" style="margin-top:6px" href="#"><span class="ic" aria-hidden="true">•</span><span class="m">test: batch retry case</span><span class="t">2д</span></a>
+              <a class="clink" style="margin-top:6px" href="#"><span class="ic" aria-hidden="true">•</span><span class="m">wip: metrics</span><span class="t">3д</span></a>
+            </div>
+          </div>
+
+          <button class="ask"><span class="sp" aria-hidden="true"></span>Спросить по задаче</button>
+
+          <div class="nudge">В коде движение идёт, а статус стоит. Возможно, пора сдвинуть?</div>
+        </div>
+      </div>
+    </div>
+    <div class="note">Правая колонка — то, чего нет в Jira: что реально происходит в коде.</div>
+  </div>
+
+  <!-- КОЛОНКА 3: ассистент -->
+  <div class="col">
+    <div class="stack">
+      <div>
+        <div class="cap">Ассистент</div>
+        <div class="glass assist">
+          <div class="ah">
+            <div class="av" aria-hidden="true"></div>
+            <div class="t">Ассистент</div>
+            <div class="s">ABC-412</div>
+          </div>
+          <div class="me">Почему она висит уже неделю?</div>
+          <div class="ans">
+            В Jira тишина с 12 ноября, но в коде работа шла: три коммита в
+            <b translate="no">feature/ABC-412-retries</b>, последний — два дня назад.
+            Это похоже не на «зависла», а на <b>не довезли до ревью</b>:
+            ветка готова, MR не открыт.
+            <div class="src">
+              <span class="s"><span class="d" aria-hidden="true"></span>3 коммита</span>
+              <span class="s"><span class="d" aria-hidden="true"></span>12 ноя, комментарий</span>
+              <span class="s"><span class="d" aria-hidden="true"></span>MR нет</span>
+            </div>
+          </div>
+          <input class="askbar" aria-label="Спросить по задаче" placeholder="Спросить ещё…">
+        </div>
+      </div>
+
+      <div>
+        <div class="cap">Уведомление</div>
+        <div class="glass" style="padding:12px 14px;display:flex;gap:11px;align-items:flex-start">
+          <div style="width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,#5b9dff,#8a6bf0);flex:none"></div>
+          <div>
+            <div style="font-size:12.5px;font-weight:600;margin-bottom:3px">Cockpit</div>
+            <div style="font-size:12px;color:#c3c3cb;line-height:1.4">PROJ-88 стоит шесть дней, в коде по ней ничего. Разобрать?</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

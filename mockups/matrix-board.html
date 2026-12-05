@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark">
+<title>Cockpit — матрица задач</title>
+<style>
+  :root{
+    --bg:#000; --side:#070707; --list:#0b0b0b; --detail:#111; --raise:#191919;
+    --line:#2b2b2b; --line2:#1a1a1a;
+    --t1:#f5f5f5; --t2:#a3a3a3; --t3:#6e6e6e;
+    --accent:#ededed; --accent-ink:#0b0b0b;
+    --attn:#e8655a;
+    --st-todo:#9a9a9a; --st-progress:#7c9cff; --st-review:#c39bf0; --st-done:#6fd39a;
+    --proj-a:#6fc2bd; --proj-b:#c39bf0;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--t1);height:100vh;display:flex;align-items:center;
+    justify-content:center;font-family:-apple-system,"SF Pro Text",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .wrap{width:1180px}
+  .label{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--t3);margin-bottom:12px}
+  .win{background:var(--list);border:1px solid var(--line);border-radius:12px;overflow:hidden;
+    box-shadow:0 50px 120px rgba(0,0,0,.8)}
+  .bar{height:38px;display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--side);
+    border-bottom:1px solid var(--line)}
+  .bar i{width:11px;height:11px;border-radius:50%;display:block}
+  .bar i:nth-child(1){background:#ff5f57}.bar i:nth-child(2){background:#febc2e}
+  .bar i:nth-child(3){background:#28c840}
+  .bar .t{margin-left:6px;font-size:11.5px;color:var(--t2)}
+  .bar .sp{flex:1}
+  .seg{display:flex;padding:2px;background:var(--bg);border:1px solid var(--line);border-radius:7px}
+  .seg span{height:21px;padding:0 10px;border-radius:5px;font-size:11px;color:var(--t3);display:flex;align-items:center}
+  .seg span.on{background:var(--accent);color:var(--accent-ink);font-weight:600}
+
+  .body{display:grid;grid-template-columns:206px 1fr 300px;height:660px}
+  .body > *{min-width:0}
+
+  .side{background:var(--side);border-right:1px solid var(--line);padding:12px 10px}
+  .brand{display:flex;align-items:center;gap:9px;padding:4px 8px 12px;font-size:13px;font-weight:600}
+  .brand .m{width:22px;height:22px;border-radius:6px;background:var(--raise);border:1px solid var(--line);
+    display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--accent)}
+  .nv{display:flex;align-items:center;gap:9px;height:28px;padding:0 9px;border-radius:6px;color:var(--t2);font-size:12px}
+  .nv.on{background:color-mix(in srgb,var(--t1) 7%,transparent);color:var(--t1)}
+  .nv .c{margin-left:auto;font-size:10.5px;color:var(--t3)}
+  .lbl{font-size:9.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--t3);
+    font-weight:600;padding:16px 9px 6px}
+  .pj{display:flex;align-items:center;gap:8px;height:27px;padding:0 9px;border-radius:6px;
+    color:var(--t2);font-size:12px}
+  .pj .d{width:7px;height:7px;border-radius:2px}
+  .bd{height:25px;display:flex;align-items:center;padding:0 9px 0 30px;border-radius:6px;
+    color:var(--t3);font-size:11.5px}
+  .bd.on{color:var(--t1);background:color-mix(in srgb,var(--t1) 6%,transparent)}
+
+  .matrix-head{display:grid;grid-template-columns:164px repeat(4,1fr);background:var(--side);
+    border-bottom:1px solid var(--line)}
+  .mh{padding:9px 10px;font-size:9px;letter-spacing:.13em;text-transform:uppercase;color:var(--t3);
+    font-weight:600;display:flex;align-items:center;gap:6px}
+  .mh .d{width:5px;height:5px;border-radius:50%}
+  .mh .n{margin-left:auto;letter-spacing:0;font-weight:500;color:#4f4f4f;font-size:10px}
+
+  .matrix{overflow:hidden}
+  .mrow{display:grid;grid-template-columns:164px repeat(4,1fr);border-bottom:1px solid var(--line2)}
+  .mrow:last-child{border-bottom:0}
+  .rh{padding:10px;background:color-mix(in srgb,var(--t1) 2.5%,var(--list));border-right:1px solid var(--line2)}
+  .rh .p{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--t3)}
+  .rh .b{font-size:11.5px;color:var(--t1);margin-top:3px;display:flex;gap:6px;align-items:center}
+  .rh .b .d{width:6px;height:6px;border-radius:2px}
+  .rh .n{font-size:10px;color:var(--t3);margin-top:3px}
+
+  .cell{padding:6px;border-right:1px solid var(--line2);min-height:74px}
+  .cell:last-child{border-right:0}
+  .cell.empty{background:repeating-linear-gradient(135deg,transparent 0 6px,rgba(255,255,255,.012) 6px 12px)}
+  .card{background:var(--detail);border:1px solid var(--line2);border-radius:6px;padding:7px 8px;margin-bottom:5px}
+  .card.on{border-color:color-mix(in srgb,var(--accent) 40%,transparent);
+    background:color-mix(in srgb,var(--accent) 7%,var(--detail))}
+  .card .k{font-family:ui-monospace,Menlo,monospace;font-size:9px;font-weight:600}
+  .card .k.a{color:var(--proj-a)} .card .k.b{color:var(--proj-b)}
+  .card .t{font-size:10.5px;line-height:1.3;color:var(--t1);margin-top:3px}
+  .card .m{font-size:8.5px;color:var(--t3);margin-top:4px;display:flex;gap:5px;align-items:center}
+  .pill{font-size:8px;padding:1px 5px;border-radius:20px;border:1px solid transparent}
+  .pill.ok{color:var(--st-done);background:color-mix(in srgb,var(--st-done) 12%,transparent);
+    border-color:color-mix(in srgb,var(--st-done) 24%,transparent)}
+  .more{font-size:8.5px;color:var(--t3);padding:2px 3px}
+  .mrow.total{background:color-mix(in srgb,var(--t1) 3%,var(--list));border-top:1px solid var(--line)}
+  .mrow.total .cell{min-height:0;padding:9px 12px;display:flex;align-items:center}
+  .tot{font-size:12px;color:var(--t2);font-variant-numeric:tabular-nums}
+
+  .detail{background:var(--detail);border-left:1px solid var(--line);padding:14px 16px;
+    display:flex;flex-direction:column}
+  .crumb{display:flex;align-items:center;gap:7px;font-size:9.5px;color:var(--t3)}
+  .crumb .k{font-family:ui-monospace,Menlo,monospace;color:var(--proj-a);font-weight:600}
+  .p-h{font-size:16px;line-height:1.25;font-weight:600;margin:8px 0 8px}
+  .p-d{font-size:11px;line-height:1.6;color:var(--t2)}
+  .p-d b{color:var(--t1);font-weight:600}
+  .p-facts{display:flex;gap:14px;margin-top:12px;padding:9px 0;border-top:1px solid var(--line);
+    border-bottom:1px solid var(--line)}
+  .p-facts .l{font-size:8px;letter-spacing:.13em;text-transform:uppercase;color:var(--t3)}
+  .p-facts .v{font-size:10.5px;margin-top:3px;color:var(--t1);white-space:nowrap}
+  .p-facts .v.w{color:var(--attn)}
+  .p-sec{font-size:8px;letter-spacing:.13em;text-transform:uppercase;color:var(--t3);font-weight:600;margin:12px 0 6px}
+  .br-line{border:1px solid var(--line);border-radius:5px;background:var(--bg);padding:6px 8px;
+    font-family:ui-monospace,Menlo,monospace;font-size:9.5px;color:var(--st-progress)}
+  .cm{display:flex;justify-content:space-between;font-family:ui-monospace,Menlo,monospace;
+    font-size:9.5px;color:var(--t2);padding:4px 0 0 8px}
+  .cm .t{color:var(--t3)}
+  .primary{margin-top:auto;height:30px;border:0;border-radius:6px;color:#fff;font-size:11px;font-weight:600;
+    background:linear-gradient(135deg,#6f8cff 0%,#a97bf0 58%,#6fc2bd 130%)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="label">вариант · матрица задач: доски × статусы</div>
+  <div class="win">
+    <div class="bar">
+      <i></i><i></i><i></i>
+      <span class="t">Cockpit</span>
+      <span class="sp"></span>
+      <div class="seg"><span>Список</span><span>Доска</span><span class="on">Матрица</span></div>
+    </div>
+
+    <div class="body">
+      <nav class="side">
+        <div class="brand"><span class="m">C</span>Cockpit</div>
+        <div class="nv">Сегодня <span class="c">3</span></div>
+        <div class="nv">Все задачи <span class="c">4</span></div>
+        <div class="nv on">Матрица</div>
+        <div class="lbl">Проекты и доски</div>
+        <div class="pj"><span class="d" style="background:var(--proj-a)"></span>ABC · Payments</div>
+        <div class="bd on">Sprint 42</div>
+        <div class="bd">Backlog</div>
+        <div class="pj"><span class="d" style="background:var(--proj-b)"></span>PROJ · Platform</div>
+        <div class="bd">Platform</div>
+      </nav>
+
+      <section>
+        <div class="matrix-head">
+          <div class="mh">Доска</div>
+          <div class="mh"><span class="d" style="background:var(--st-todo)"></span>To Do<span class="n">2</span></div>
+          <div class="mh"><span class="d" style="background:var(--st-progress)"></span>In Progress<span class="n">2</span></div>
+          <div class="mh"><span class="d" style="background:var(--st-review)"></span>Review<span class="n">3</span></div>
+          <div class="mh"><span class="d" style="background:var(--st-done)"></span>Done<span class="n">2</span></div>
+        </div>
+
+        <div class="matrix">
+          <div class="mrow">
+            <div class="rh">
+              <div class="p">ABC · Payments</div>
+              <div class="b"><span class="d" style="background:var(--proj-a)"></span>Sprint 42</div>
+              <div class="n">4 задачи · 1 на ревью</div>
+            </div>
+            <div class="cell empty"><div class="more">пусто</div></div>
+            <div class="cell">
+              <div class="card on"><div class="k a">ABC-412</div><div class="t">Починить ретраи в очереди</div>
+                <div class="m">3 коммита · 2д</div></div>
+            </div>
+            <div class="cell">
+              <div class="card"><div class="k a">ABC-390</div><div class="t">Экспорт отчёта в CSV</div>
+                <div class="m">!218 → develop</div></div>
+              <div class="card"><div class="k a">ABC-455</div><div class="t">Валидация конфигурации ретраев</div>
+                <div class="m">Марина · <span class="pill ok">проверено</span></div></div>
+            </div>
+            <div class="cell"><div class="more">2 закрыто за неделю</div></div>
+          </div>
+
+          <div class="mrow">
+            <div class="rh">
+              <div class="p">ABC · Payments</div>
+              <div class="b"><span class="d" style="background:var(--proj-a)"></span>Backlog</div>
+              <div class="n">1 задача</div>
+            </div>
+            <div class="cell">
+              <div class="card"><div class="k a">ABC-401</div><div class="t">Убрать N+1 в биллинге</div>
+                <div class="m">кода нет</div></div>
+            </div>
+            <div class="cell empty"><div class="more">пусто</div></div>
+            <div class="cell empty"><div class="more">пусто</div></div>
+            <div class="cell empty"><div class="more">пусто</div></div>
+          </div>
+
+          <div class="mrow">
+            <div class="rh">
+              <div class="p">ABC · Payments</div>
+              <div class="b"><span class="d" style="background:var(--proj-a)"></span>Планы</div>
+              <div class="n">0 задач</div>
+            </div>
+            <div class="cell empty"><div class="more">пусто</div></div>
+            <div class="cell empty"><div class="more">пусто</div></div>
+            <div class="cell empty"><div class="more">пусто</div></div>
+            <div class="cell empty"><div class="more">пусто</div></div>
+          </div>
+
+          <div class="mrow">
+            <div class="rh">
+              <div class="p">PROJ · Platform</div>
+              <div class="b"><span class="d" style="background:var(--proj-b)"></span>Platform</div>
+              <div class="n">2 задачи · 6 дней тишины</div>
+            </div>
+            <div class="cell empty"><div class="more">пусто</div></div>
+            <div class="cell">
+              <div class="card"><div class="k b">PROJ-88</div><div class="t">Миграция конфигов на Vault</div>
+                <div class="m">кода нет</div></div>
+            </div>
+            <div class="cell">
+              <div class="card"><div class="k b">PROJ-92</div><div class="t">Кэш конфигов Vault на 5 минут</div>
+                <div class="m">Игорь · !64 → develop</div></div>
+            </div>
+            <div class="cell empty"><div class="more">пусто</div></div>
+          </div>
+
+          <div class="mrow total">
+            <div class="rh"><div class="b" style="color:var(--t2)">Итого</div><div class="n">7 задач · 3 доски</div></div>
+            <div class="cell"><span class="tot">2</span></div>
+            <div class="cell"><span class="tot">2</span></div>
+            <div class="cell"><span class="tot">3</span></div>
+            <div class="cell"><span class="tot">2</span></div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="detail">
+        <div class="crumb"><span class="k">ABC-412</span><span>·</span><span>Sprint 42</span></div>
+        <div class="p-h">Починить ретраи в очереди</div>
+        <div class="p-d">Ретрай срабатывает, но <b>только для первого сообщения в пачке</b>. Воспроизводится на стейдже.</div>
+        <div class="p-facts">
+          <div><div class="l">Код</div><div class="v">3 коммита</div></div>
+          <div><div class="l">Статус</div><div class="v w">8 дней</div></div>
+          <div><div class="l">Обсуждение</div><div class="v">7</div></div>
+        </div>
+        <div class="p-sec">Код по ключу</div>
+        <div class="br-line">⑂ feature/ABC-412-retries</div>
+        <div style="margin-top:4px">
+          <div class="cm"><span>fix: retry every message</span><span class="t">2д</span></div>
+          <div class="cm"><span>test: batch retry case</span><span class="t">2д</span></div>
+        </div>
+        <button class="primary">Спросить по задаче</button>
+      </aside>
+    </div>
+  </div>
+</div>
+</body>
+</html>

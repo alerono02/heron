@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light">
+<title>Cockpit — вариант: бумага</title>
+<style>
+  :root{
+    --bg:#e9e6df; --paper:#faf9f5; --ink:#1a1917; --ink2:#57534c; --ink3:#8a857c;
+    --line:#e2ddd2; --line2:#efece4;
+    --accent:#a8462a; --green:#3f7a52; --blue:#3c5c8f;
+    --serif:"New York",Georgia,"Times New Roman",serif;
+    --sans:-apple-system,"SF Pro Text",system-ui,sans-serif;
+    --mono:ui-monospace,"SF Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:var(--sans);height:100vh;
+    display:flex;align-items:center;justify-content:center;-webkit-font-smoothing:antialiased}
+  .wrap{width:1180px}
+  .label{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:#9a948a;margin-bottom:12px}
+  .win{background:var(--paper);border:1px solid #d9d4c8;border-radius:10px;overflow:hidden;
+    box-shadow:0 30px 80px rgba(60,50,35,.25)}
+  .bar{height:34px;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid var(--line2)}
+  .bar i{width:10px;height:10px;border-radius:50%;display:block}
+  .bar i:nth-child(1){background:#ff5f57}.bar i:nth-child(2){background:#febc2e}
+  .bar i:nth-child(3){background:#28c840}
+  .bar .t{margin-left:8px;font-size:11px;color:var(--ink3)}
+  .bar .sp{flex:1}
+  .bar .when{font-size:11px;color:var(--ink3)}
+
+  .body{display:grid;grid-template-columns:214px 1fr 236px;height:696px}
+
+  .nav{border-right:1px solid var(--line2);padding:22px 16px}
+  .nav .brand{font-family:var(--serif);font-size:17px;margin-bottom:20px}
+  .nav a{display:flex;align-items:baseline;gap:8px;padding:5px 0;font-size:12.5px;color:var(--ink2);
+    text-decoration:none}
+  .nav a.on{color:var(--ink);font-weight:600}
+  .nav a .c{margin-left:auto;font-size:10.5px;color:var(--ink3)}
+  .nav .lbl{font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;color:#a49d92;
+    margin:20px 0 6px}
+  .nav .proj{font-size:12.5px;color:var(--ink2);padding:4px 0}
+  .nav .board{font-size:11.5px;color:var(--ink3);padding:2px 0 2px 14px;display:flex}
+  .nav .board.on{color:var(--ink)}
+  .nav .board .c{margin-left:auto;font-size:10px}
+
+  .doc{padding:34px 38px 30px;overflow:hidden}
+  .crumb{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink3);
+    display:flex;gap:10px;align-items:center}
+  .crumb .st{color:var(--blue)}
+  h1{font-family:var(--serif);font-size:37px;line-height:1.12;letter-spacing:-.01em;
+    margin:14px 0 14px;max-width:16ch;font-weight:500}
+  .lead{font-size:14px;line-height:1.65;color:var(--ink2);max-width:52ch}
+  .lead b{color:var(--ink);font-weight:600}
+
+  .meta{display:flex;gap:0;margin:24px 0 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .meta div{padding:11px 18px 12px 0;margin-right:18px}
+  .meta div + div{border-left:1px solid var(--line);padding-left:22px}
+  .meta .k{font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:#a49d92}
+  .meta .v{font-size:12.5px;margin-top:5px;color:var(--ink);white-space:nowrap}
+  .meta .v.w{color:var(--accent)}
+
+  h2{font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:#a49d92;
+    margin:26px 0 10px;font-weight:600}
+  .code{border:1px solid var(--line);background:#f4f1ea;border-radius:4px;padding:14px 16px}
+  .code .br{font-family:var(--mono);font-size:11px;color:var(--blue);margin-bottom:10px}
+  .code .row{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;
+    color:var(--ink2);padding:3px 0}
+  .code .row .t{color:#a49d92}
+
+  .com{display:grid;grid-template-columns:70px 1fr;gap:14px;padding:11px 0;border-bottom:1px solid var(--line2);
+    font-size:12.5px;line-height:1.6;color:var(--ink2)}
+  .com:last-child{border-bottom:0}
+  .com .who{font-weight:600;color:var(--ink);font-size:12px}
+  .com .when{font-size:10.5px;color:#a49d92;margin-left:8px;font-weight:400}
+
+  .margin{padding:34px 20px 0;border-left:1px solid var(--line2);background:#f6f3ec}
+  .note{border-left:2px solid var(--accent);padding:2px 0 2px 12px;font-size:12px;line-height:1.6;
+    color:var(--ink2)}
+  .note b{color:var(--ink)}
+  .note .who{display:block;font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;
+    color:#a49d92;margin-bottom:6px}
+  .ask{margin-top:16px;width:100%;height:32px;border:1px solid #d6d0c3;border-radius:4px;
+    background:var(--paper);font-size:12px;color:var(--ink2);display:flex;align-items:center;
+    justify-content:center;gap:7px;cursor:pointer}
+  .ask:hover{border-color:#b9b2a3;color:var(--ink)}
+  .mini{font-size:11px;color:var(--ink3);line-height:1.55;margin-top:14px}
+  .mini b{color:var(--ink2);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="label">Вариант · документ</div>
+  <div class="win">
+    <div class="bar">
+      <i></i><i></i><i></i>
+      <span class="t">Cockpit — ABC-412</span>
+      <span class="sp"></span>
+      <span class="when">пт, 4 декабря · обновлено 10:42</span>
+    </div>
+
+    <div class="body">
+      <nav class="nav">
+        <div class="brand">Cockpit</div>
+        <a href="#" class="on">Сегодня <span class="c">3</span></a>
+        <a href="#">Все задачи <span class="c">4</span></a>
+        <a href="#">Ревью <span class="c">2</span></a>
+        <div class="lbl">Проекты</div>
+        <div class="proj">ABC · Payments</div>
+        <div class="board on">Sprint 42 <span class="c">2</span></div>
+        <div class="board">Backlog <span class="c">1</span></div>
+        <div class="proj" style="margin-top:8px">PROJ · Platform</div>
+        <div class="board">Platform <span class="c">1</span></div>
+      </nav>
+
+      <main class="doc">
+        <div class="crumb"><span>ABC · Payments</span><span>·</span><span class="st">In Progress</span></div>
+        <h1>Починить ретраи в очереди</h1>
+        <p class="lead">
+          После падения воркера задачи теряются: ретрай срабатывает, но <b>только для первого
+          сообщения в пачке</b>. Воспроизводится на стейдже, есть лог и три сообщения от Марины.
+        </p>
+
+        <div class="meta">
+          <div><div class="k">Код</div><div class="v">3 коммита · 2 дня</div></div>
+          <div><div class="k">Статус</div><div class="v w">не менялся 8 дней</div></div>
+          <div><div class="k">Обсуждение</div><div class="v">7 комментариев</div></div>
+        </div>
+
+        <h2>Код по ключу · эпик ABC-100 ↗</h2>
+        <div class="code">
+          <div class="br">⑂ feature/ABC-412-retries</div>
+          <div class="row"><span>fix: retry every message in batch</span><span class="t">2д</span></div>
+          <div class="row"><span>test: batch retry case</span><span class="t">2д</span></div>
+          <div class="row"><span>wip: metrics</span><span class="t">3д</span></div>
+        </div>
+
+        <h2>Обсуждение</h2>
+        <div class="com"><div class="who">Марина</div><div>Логи приложила, на стейдже воспроизводится стабильно.<span class="when">12 ноя</span></div></div>
+        <div class="com"><div class="who">Ты</div><div>Похоже на гонку в воркере. Ретрай срабатывает только на первом сообщении пачки.<span class="when">14 ноя</span></div></div>
+      </main>
+
+      <aside class="margin">
+        <div class="note">
+          <span class="who">Что заметно</span>
+          В коде движение идёт, а статус стоит с 12 ноября. Похоже, работу не довезли до ревью.
+        </div>
+        <button class="ask">Спросить по задаче</button>
+        <div class="mini">
+          <b>MR нет.</b> Ветка готова, но пулл-реквест в develop не открыт — поэтому задача
+          не попала в раздел «Ревью».
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
+</body>
+</html>
