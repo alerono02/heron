@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { type TaskRow, listTasks, syncNow } from "./api";
+import { type DigestItem, type TaskRow, getDigest, listTasks, syncNow } from "./api";
 import DetailPane from "./ui/DetailPane";
+import Digest from "./ui/Digest";
 import ListPane from "./ui/ListPane";
 import Mark from "./ui/Mark";
 import SettingsSheet from "./ui/SettingsSheet";
@@ -21,6 +22,7 @@ const PanelIcon = ({ side = "left" }: { side?: "left" | "right" }) => (
 
 export default function App() {
   const [rows, setRows] = useState<TaskRow[]>([]);
+  const [digest, setDigest] = useState<DigestItem[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [status, setStatus] = useState("Загрузка…");
@@ -38,6 +40,7 @@ export default function App() {
     });
     setRows(list);
     setStatus(`${list.length} задач`);
+    getDigest(onlyMine).then(setDigest).catch(() => setDigest([]));
     setSelected((cur) => cur ?? list[0]?.id ?? null);
   }, [onlyMine, project]);
 
@@ -179,7 +182,10 @@ export default function App() {
           <span>Задачи</span>
           <span className="pane-sub">{status}</span>
         </div>
-        <ListPane rows={rows} selected={selected} onSelect={setSelected} />
+        <div className="list-wrap">
+          <Digest items={digest} onSelect={setSelected} />
+          <ListPane rows={rows} selected={selected} onSelect={setSelected} />
+        </div>
       </section>
 
       <section className="pane">

@@ -192,3 +192,17 @@ pub async fn comment_send(task_id: String, text: String) -> Result<(), String> {
     crate::comments::send(&client, &key, &text).await?;
     open_store()?.clear_draft(&task_id).map_err(err)
 }
+
+#[tauri::command]
+pub fn digest_get(mine_only: bool) -> Result<Vec<crate::digest::DigestItem>, String> {
+    let store = open_store()?;
+    crate::digest::build_digest(
+        &store,
+        TaskFilter {
+            mine_only,
+            ..Default::default()
+        },
+        &crate::digest::now_iso(),
+    )
+    .map_err(err)
+}

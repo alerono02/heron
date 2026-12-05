@@ -207,3 +207,18 @@ export const saveDraft = (taskId: string, text: string) =>
   DEMO ? Promise.resolve() : invoke<void>("comment_draft_save", { taskId, text });
 export const sendComment = (taskId: string, text: string) =>
   invoke<void>("comment_send", { taskId, text });
+
+export interface DigestItem {
+  task_id: string;
+  key: string;
+  kind: "mr_opened" | "stale" | "status_changed";
+  text: string;
+}
+
+export const getDigest = (mineOnly: boolean) =>
+  DEMO
+    ? Promise.resolve<DigestItem[]>([
+        { task_id: "abc:ABC-390", key: "ABC-390", kind: "mr_opened", text: "!220 → develop ждёт ревью" },
+        { task_id: "abc:ABC-401", key: "ABC-401", kind: "stale", text: "статус не менялся 8 дн." },
+      ])
+    : invoke<DigestItem[]>("digest_get", { mineOnly });

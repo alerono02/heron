@@ -3,6 +3,7 @@ use tauri::Manager;
 
 pub mod commands;
 pub mod comments;
+pub mod digest;
 pub mod git;
 pub mod jira;
 pub mod secrets;
@@ -34,6 +35,7 @@ pub fn run() {
             commands::sync_now,
             commands::tasks_list,
             commands::task_get,
+            commands::digest_get,
             commands::task_transitions,
             commands::task_transition,
             commands::comment_draft_get,
