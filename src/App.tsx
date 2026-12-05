@@ -3,7 +3,7 @@ import { type BoardInfo, type DigestItem, type ProjectConfig, type TaskRow, boar
 import DetailPane from "./ui/DetailPane";
 import Digest from "./ui/Digest";
 import { BoardView, MatrixView } from "./ui/views";
-import ListPane from "./ui/ListPane";
+import ListPane, { projectColor } from "./ui/ListPane";
 import Mark from "./ui/Mark";
 import SettingsSheet from "./ui/SettingsSheet";
 import "./ui/styles/tokens.css";
@@ -83,6 +83,8 @@ export default function App() {
   useEffect(() => {
     load().catch((e) => setStatus(String(e)));
   }, [load]);
+
+  const projectList = useMemo(() => Object.values(projectMeta), [projectMeta]);
 
   const projects = useMemo(() => {
     const map = new Map<string, number>();
@@ -172,7 +174,7 @@ export default function App() {
                     setShowReview(false);
                   }}
                 >
-                  <span className="dot" />
+                  <span className="dot" style={{ background: projectColor(id, projectList) }} />
                   <span>{id}</span>
                   <span className="count">{count}</span>
                 </button>
@@ -184,6 +186,7 @@ export default function App() {
                       className={`nav-item sub ${board === b.id ? "on" : ""}`}
                       onClick={() => setBoard(b.id)}
                     >
+                      <span className="dot" style={{ background: b.color ?? "var(--t4)" }} />
                       <span>{b.name}</span>
                       <span className="count">{b.count}</span>
                     </button>
@@ -240,12 +243,13 @@ export default function App() {
         <div className="list-wrap">
           {mode === "list" && (
             <>
-              <Digest items={digest} onSelect={setSelected} />
+              <Digest items={digest} onSelect={setSelected} projects={projectList} />
               <ListPane
-            rows={showReview ? review : rows}
-            selected={selected}
-            onSelect={setSelected}
-          />
+                rows={showReview ? review : rows}
+                selected={selected}
+                onSelect={setSelected}
+                projects={projectList}
+              />
             </>
           )}
           {mode === "board" && <BoardView rows={rows} selected={selected} onSelect={setSelected} />}
@@ -257,12 +261,14 @@ export default function App() {
         <div className="pane-head">Задача</div>
         <DetailPane
           taskId={selected}
+          projects={projectList}
           baseUrl={selected ? projectMeta[selected.split(":")[0]]?.base_url ?? "" : ""}
         />
       </section>
 
       {settingsOpen && (
         <SettingsSheet
+          onSync={sync}
           onClose={() => {
             setSettingsOpen(false);
             sync();

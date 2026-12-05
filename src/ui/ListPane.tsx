@@ -39,10 +39,12 @@ export default function ListPane({
   rows,
   selected,
   onSelect,
+  projects = [],
 }: {
   rows: TaskRow[];
   selected: string | null;
   onSelect: (id: string) => void;
+  projects?: { id: string; color?: string | null }[];
 }) {
   if (!rows.length) {
     return (
@@ -68,7 +70,7 @@ export default function ListPane({
               onClick={() => onSelect(row.id)}
             >
               <span className="row-top">
-                <span className="k" style={{ color: projectColor(row.project_id) }}>
+                <span className="k" style={{ color: projectColor(row.project_id, projects) }}>
                   {row.key}
                 </span>
                 <span className="ti">{row.title}</span>

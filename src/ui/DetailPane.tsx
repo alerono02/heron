@@ -40,7 +40,15 @@ function formatDate(iso: string): string {
 
 const label = (k: string) => LABELS[k] ?? k.replace(/^customfield_\d+$/, "Поле Jira");
 
-export default function DetailPane({ taskId, baseUrl = "" }: { taskId: string | null; baseUrl?: string }) {
+export default function DetailPane({
+  taskId,
+  baseUrl = "",
+  projects = [],
+}: {
+  taskId: string | null;
+  baseUrl?: string;
+  projects?: { id: string; color?: string | null }[];
+}) {
   const [detail, setDetail] = useState<TaskDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [transitions, setTransitions] = useState<Transition[]>([]);
@@ -82,7 +90,7 @@ export default function DetailPane({ taskId, baseUrl = "" }: { taskId: string | 
       <div className="d-scroll">
         <div className="d-head">
         <div className="crumb">
-          <span className="k" style={{ color: projectColor(row.project_id) }}>
+          <span className="k" style={{ color: projectColor(row.project_id, projects) }}>
             {row.key}
           </span>
           <span className="sep">·</span>

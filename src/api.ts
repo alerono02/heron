@@ -127,17 +127,51 @@ export interface Settings {
   projects: ProjectConfig[];
 }
 
-export const getSettings = () => invoke<Settings>("settings_get");
+const demoSettings: Settings = {
+  projects: [
+    {
+      id: "PLAVNO",
+      name: "PLAVNO",
+      base_url: "https://jira.plvn.cc",
+      auth: "dc",
+      email: null,
+      jql: "assignee = currentUser() AND project = PLAVNO",
+      repos: [{ path: "/Users/me/Code/plavno-web", integration_branch: "develop" }],
+      boards: [
+        { id: "PLAVNO-qr", name: "PLAVNO · QR Меню", jql: "project = PLAVNO AND board = 42", color: "#6fc2bd" },
+        { id: "PLAVNO-ph", name: "PLAVNO · PH", jql: "project = PLAVNO AND board = 43", color: "#c39bf0" },
+        { id: "PLAVNO-oil", name: "PLAVNO · OIL", jql: "project = PLAVNO AND board = 44", color: "#8fa3b8" },
+      ],
+      mr_base_url: "https://git.plvn.cc",
+      color: "#6fc2bd",
+    },
+    {
+      id: "ABC",
+      name: "ABC · Payments",
+      base_url: "https://acme.atlassian.net",
+      auth: "cloud",
+      email: "me@acme.dev",
+      jql: "assignee = currentUser() AND project = ABC",
+      repos: [{ path: "/Users/me/Code/abc-payments", integration_branch: "develop" }],
+      boards: [{ id: "ABC-s42", name: "ABC · s42", jql: "project = ABC AND sprint = 42", color: "#7c9cff" }],
+      mr_base_url: null,
+      color: "#7c9cff",
+    },
+  ],
+};
+
+export const getSettings = () =>
+  DEMO ? Promise.resolve(demoSettings) : invoke<Settings>("settings_get");
 export const saveSettings = (settings: Settings) =>
-  invoke<void>("settings_save", { settings });
+  DEMO ? Promise.resolve() : invoke<void>("settings_save", { settings });
 export const setToken = (projectId: string, token: string) =>
-  invoke<void>("token_set", { projectId, token });
+  DEMO ? Promise.resolve() : invoke<void>("token_set", { projectId, token });
 export const clearToken = (projectId: string) =>
-  invoke<void>("token_clear", { projectId });
+  DEMO ? Promise.resolve() : invoke<void>("token_clear", { projectId });
 export const tokenPresent = (projectId: string) =>
-  invoke<boolean>("token_present", { projectId });
+  DEMO ? Promise.resolve(true) : invoke<boolean>("token_present", { projectId });
 export const testConnection = (projectId: string) =>
-  invoke<string>("jira_test_connection", { projectId });
+  DEMO ? Promise.resolve("Подключено (демо)") : invoke<string>("jira_test_connection", { projectId });
 
 export interface TaskFilter {
   mine_only: boolean;
@@ -230,11 +264,19 @@ export interface BoardInfo {
   id: string;
   name: string;
   count: number;
+  color?: string | null;
 }
 
 export const boardsGet = (projectId: string, mineOnly: boolean) =>
   DEMO
-    ? Promise.resolve<BoardInfo[]>([{ id: "abc-all", name: "Всё", count: 3 }])
+    ? Promise.resolve<BoardInfo[]>(
+        (demoSettings.projects.find((p) => p.id === projectId)?.boards ?? []).map((b) => ({
+          id: b.id,
+          name: b.name,
+          count: 0,
+          color: b.color ?? null,
+        })),
+      )
     : invoke<BoardInfo[]>("boards_get", { projectId, mineOnly });
 
 export const reviewTasks = () =>
