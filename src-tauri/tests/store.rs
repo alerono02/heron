@@ -124,9 +124,18 @@ fn tasks_split_by_jira_project_even_on_one_connection() {
     let all = s.list_tasks(TaskFilter::default()).unwrap();
     assert_eq!(all.len(), 3);
 
+    // зонтик-подключение отдаёт все три проекта
+    let conn = s
+        .list_tasks(TaskFilter {
+            project: Some("plavno".into()),
+            ..TaskFilter::default()
+        })
+        .unwrap();
+    assert_eq!(conn.len(), 3);
+
     let oil = s
         .list_tasks(TaskFilter {
-            project: Some("OIL".into()),
+            jira_project: Some("OIL".into()),
             ..TaskFilter::default()
         })
         .unwrap();

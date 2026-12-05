@@ -267,6 +267,7 @@ export const testConnection = (projectId: string) =>
 export interface TaskFilter {
   mine_only: boolean;
   project: string | null;
+  jira_project?: string | null;
   board: string | null;
   query: string | null;
 }

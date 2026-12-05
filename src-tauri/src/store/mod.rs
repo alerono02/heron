@@ -24,7 +24,10 @@ impl From<rusqlite::Error> for StoreError {
 #[serde(default)]
 pub struct TaskFilter {
     pub mine_only: bool,
+    /// Подключение из настроек — зонтик для нескольких проектов Jira.
     pub project: Option<String>,
+    /// Конкретный проект Jira внутри подключения (PLAVNO, OIL, PH).
+    pub jira_project: Option<String>,
     pub board: Option<String>,
     pub query: Option<String>,
 }
@@ -199,6 +202,10 @@ impl Store {
             sql.push_str(" AND t.is_mine = 1");
         }
         if let Some(p) = filter.project {
+            sql.push_str(" AND t.project_id = ?");
+            args.push(p.into());
+        }
+        if let Some(p) = filter.jira_project {
             sql.push_str(" AND t.jira_project = ?");
             args.push(p.into());
         }

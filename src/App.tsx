@@ -36,6 +36,7 @@ export default function App() {
   const [onlyMine, setOnlyMine] = useState(true);
   const [collapsed, setCollapsed] = useState(false);
   const [project, setProject] = useState<string | null>(null);
+  const [jira, setJira] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -43,6 +44,7 @@ export default function App() {
     const list = await listTasks({
       mine_only: onlyMine,
       project,
+      jira_project: jira,
       board,
       query: null,
     });
@@ -60,7 +62,7 @@ export default function App() {
     setSelected((cur) => cur ?? list[0]?.id ?? null);
     // base URL проектов для ссылок «Открыть в Jira»
     list.forEach((r) => { if (r.project_id) (window as any).__heronProjects = (window as any).__heronProjects || {}; });
-  }, [onlyMine, project, board]);
+  }, [onlyMine, project, jira, board]);
 
   const notify = useCallback((text: string) => {
     setToast(text);
@@ -93,13 +95,21 @@ export default function App() {
 
   const projectList = useMemo(() => Object.values(projectMeta), [projectMeta]);
 
-  const projects = useMemo(() => {
-    const map = new Map<string, number>();
+  // Подключение — зонтик, внутри него проекты Jira (PLAVNO / OIL / PH).
+  const tree = useMemo(() => {
+    const map = new Map<string, Map<string, number>>();
     rows.forEach((r) => {
-      const key = r.jira_project || r.project_id;
-      map.set(key, (map.get(key) ?? 0) + 1);
+      const conn = r.project_id;
+      const sub = r.jira_project || conn;
+      const subs = map.get(conn) ?? new Map<string, number>();
+      subs.set(sub, (subs.get(sub) ?? 0) + 1);
+      map.set(conn, subs);
     });
-    return [...map.entries()];
+    return [...map.entries()].map(([id, subs]) => ({
+      id,
+      count: [...subs.values()].reduce((a, b) => a + b, 0),
+      subs: [...subs.entries()].sort((a, b) => a[0].localeCompare(b[0])),
+    }));
   }, [rows]);
 
   return (
@@ -169,46 +179,96 @@ export default function App() {
         {!collapsed && (
           <div className="side-section">
             <div className="side-head">Проекты</div>
-            <button className={`nav-item ${project === null ? "on" : ""}`} onClick={() => setProject(null)}>
+            <button
+              className={`nav-item ${project === null && !jira ? "on" : ""}`}
+              onClick={() => {
+                setProject(null);
+                setJira(null);
+                setBoard(null);
+              }}
+            >
               <span className="dot" />
               <span>Все</span>
               <span className="count">{rows.length}</span>
             </button>
-            {projects.map(([id, count]) => (
-              <div key={id}>
+            {tree.map((node) => {
+              const single = node.subs.length === 1 && node.subs[0][0] === node.id;
+              const boardDot = (id: string) =>
+                boards.find((b) => b.id === id)?.color ?? "var(--t4)";
+              const renderBoard = (b: BoardInfo, cls: string) => (
                 <button
-                  className={`nav-item ${project === id ? "on" : ""}`}
+                  key={b.id}
+                  className={`nav-item ${cls} ${board === b.id ? "on" : ""}`}
                   onClick={() => {
-                    setProject(id);
-                    setBoard(null);
+                    setProject(node.id);
+                    setJira(single ? null : (b.jira_project ?? node.id));
+                    setBoard(b.id);
                     setShowReview(false);
                   }}
                 >
-                  <span className="dot" style={{ background: projectColor(id, projectList) }} />
-                  <span>{id}</span>
-                  <span className="count">{count}</span>
+                  <span className="dot" style={{ background: boardDot(b.id) }} />
+                  <span>{b.name}</span>
+                  <span className="count">{b.count}</span>
                 </button>
-                {boards
-                  .filter((b) => (b.jira_project ?? b.id.split("-")[0]) === id)
-                  .map((b) => (
-                    <button
-                      key={b.id}
-                      className={`nav-item sub ${board === b.id ? "on" : ""}`}
-                      onClick={() => setBoard(b.id)}
-                    >
-                      <span className="dot" style={{ background: b.color ?? "var(--t4)" }} />
-                      <span>{b.name}</span>
-                      <span className="count">{b.count}</span>
-                    </button>
-                  ))}
-              </div>
-            ))}
+              );
+              return (
+                <div key={node.id}>
+                  <button
+                    className={`nav-item ${project === node.id && !jira && !board ? "on" : ""}`}
+                    onClick={() => {
+                      setProject(node.id);
+                      setJira(null);
+                      setBoard(null);
+                      setShowReview(false);
+                    }}
+                  >
+                    <span className="dot" style={{ background: projectColor(node.id, projectList) }} />
+                    <span>{projectMeta[node.id]?.name ?? node.id}</span>
+                    <span className="count">{node.count}</span>
+                  </button>
+
+                  {single
+                    ? boards
+                        .filter((b) => (b.jira_project ?? b.id.split("-")[0]) === node.id)
+                        .map((b) => renderBoard(b, "sub"))
+                    : [
+                        // основной проект зонтика — без строки-дубля, сразу доски
+                        ...boards
+                          .filter((b) => (b.jira_project ?? b.id.split("-")[0]) === node.id)
+                          .map((b) => renderBoard(b, "sub")),
+                        ...node.subs
+                          .filter(([jp]) => jp !== node.id)
+                          .map(([jp, count]) => (
+                            <div key={jp}>
+                              <button
+                                className={`nav-item sub ${jira === jp && !board ? "on" : ""}`}
+                                onClick={() => {
+                                  setProject(node.id);
+                                  setJira(jp);
+                                  setBoard(null);
+                                  setShowReview(false);
+                                }}
+                              >
+                                <span className="dot" style={{ background: projectColor(jp) }} />
+                                <span>{jp}</span>
+                                <span className="count">{count}</span>
+                              </button>
+                              {boards
+                                .filter((b) => (b.jira_project ?? b.id.split("-")[0]) === jp)
+                                .map((b) => renderBoard(b, "sub2"))}
+                            </div>
+                          )),
+                      ]}
+                </div>
+              );
+            })}
             {review.length > 0 && (
               <button
                 className={`nav-item ${showReview ? "on" : ""}`}
                 onClick={() => {
                   setShowReview(true);
                   setProject(null);
+                  setJira(null);
                   setBoard(null);
                 }}
               >

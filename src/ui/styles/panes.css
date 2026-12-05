@@ -812,3 +812,11 @@
   text-transform: uppercase;
   color: var(--t4);
 }
+.nav-item.sub2 {
+  padding-left: 42px;
+  font-size: 12px;
+  color: var(--t4);
+}
+.nav-item.sub2.on {
+  color: var(--t2);
+}
