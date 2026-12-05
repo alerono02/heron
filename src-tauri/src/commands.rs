@@ -1,4 +1,7 @@
 use crate::jira::JiraClient;
+use crate::store::{Store, TaskDetail, TaskFilter, TaskRow};
+use crate::sync::{sync_many, Job, SyncReport, ISSUE_FIELDS};
+use std::path::PathBuf;
 use crate::secrets;
 use crate::settings::{ProjectConfig, Settings};
 
@@ -53,4 +56,57 @@ pub async fn jira_test_connection(project_id: String) -> Result<String, String> 
         Ok(name) => Ok(format!("Подключено как {name}")),
         Err(e) => Err(e.to_string()),
     }
+}
+
+pub fn db_path() -> PathBuf {
+    dirs::data_dir()
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join("Heron")
+        .join("heron.db")
+}
+
+fn open_store() -> Result<Store, String> {
+    Store::open(&db_path()).map_err(err)
+}
+
+#[tauri::command]
+pub async fn sync_now() -> Result<Vec<SyncReport>, String> {
+    let settings = Settings::load().map_err(err)?;
+    let mut jobs = Vec::new();
+    for project in &settings.projects {
+        let token = match secrets::load_token(&project.id) {
+            Ok(t) => t,
+            Err(e) => {
+                jobs.push(Job {
+                    project_id: project.id.clone(),
+                    me: String::new(),
+                    result: Err(e.to_string()),
+                });
+                continue;
+            }
+        };
+        let client = JiraClient::new(project, token);
+        let me = client.myself().await.unwrap_or_default();
+        let result = client
+            .search(&project.jql, ISSUE_FIELDS)
+            .await
+            .map_err(|e| e.to_string());
+        jobs.push(Job {
+            project_id: project.id.clone(),
+            me,
+            result,
+        });
+    }
+    let store = open_store()?;
+    Ok(sync_many(&store, jobs))
+}
+
+#[tauri::command]
+pub fn tasks_list(filter: TaskFilter) -> Result<Vec<TaskRow>, String> {
+    open_store()?.list_tasks(filter).map_err(err)
+}
+
+#[tauri::command]
+pub fn task_get(task_id: String) -> Result<Option<TaskDetail>, String> {
+    open_store()?.get_task(&task_id).map_err(err)
 }

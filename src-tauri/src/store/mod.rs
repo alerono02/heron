@@ -20,7 +20,8 @@ impl From<rusqlite::Error> for StoreError {
     }
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct TaskFilter {
     pub mine_only: bool,
     pub project: Option<String>,
@@ -28,7 +29,7 @@ pub struct TaskFilter {
     pub query: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct TaskRow {
     pub id: String,
     pub key: String,
@@ -43,7 +44,7 @@ pub struct TaskRow {
     pub is_mine: bool,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct EventRow {
     pub kind: String,
     pub from_value: Option<String>,
@@ -52,14 +53,14 @@ pub struct EventRow {
     pub at: String,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct LinkRow {
     pub kind: String,
     pub reference: String,
     pub title: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct TaskDetail {
     pub row: TaskRow,
     pub description: String,

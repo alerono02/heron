@@ -6,6 +6,7 @@ pub mod jira;
 pub mod secrets;
 pub mod settings;
 pub mod store;
+pub mod sync;
 
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 
@@ -27,7 +28,10 @@ pub fn run() {
             commands::token_clear,
             commands::token_present,
             commands::project_validate,
-            commands::jira_test_connection
+            commands::jira_test_connection,
+            commands::sync_now,
+            commands::tasks_list,
+            commands::task_get
         ])
         .setup(|app| {
             let quit = MenuItem::with_id(app, "quit", "Выйти из Heron", true, None::<&str>)?;
