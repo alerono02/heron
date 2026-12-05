@@ -38,6 +38,24 @@ pub fn token_present(project_id: String) -> bool {
 }
 
 #[tauri::command]
+pub fn gitlab_token_set(project_id: String, token: String) -> Result<(), String> {
+    if token.trim().is_empty() {
+        return Err("Токен GitLab пустой".into());
+    }
+    secrets::save_gitlab_token(&project_id, token.trim()).map_err(err)
+}
+
+#[tauri::command]
+pub fn gitlab_token_clear(project_id: String) -> Result<(), String> {
+    secrets::delete_gitlab_token(&project_id).map_err(err)
+}
+
+#[tauri::command]
+pub fn gitlab_token_present(project_id: String) -> bool {
+    secrets::load_gitlab_token(&project_id).is_some()
+}
+
+#[tauri::command]
 pub fn project_validate(project: ProjectConfig) -> Result<(), String> {
     project.validate().map_err(err)
 }

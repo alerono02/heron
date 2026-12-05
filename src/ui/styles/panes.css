@@ -986,3 +986,239 @@
 .empty-loading {
   color: var(--t3);
 }
+
+/* --- код по ключу: ветка, коммиты, MR --- */
+.branchline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #22222b;
+  color: #93a4bd;
+  font-size: 12.5px;
+  min-width: 0;
+}
+.branchline svg {
+  flex: none;
+  color: #6b7a91;
+}
+.branchline .m {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+}
+.commits {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: 8px;
+}
+.cm {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 5px 0 5px 14px;
+  position: relative;
+  font-size: 13px;
+  color: #c5c5cf;
+}
+.cm::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  margin-top: -3px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #484854;
+  border: 1px solid #3d3d47;
+}
+.cm:first-child::before {
+  background: var(--info);
+  border-color: var(--info);
+}
+.cm .msg {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 12.5px;
+}
+.cm .t {
+  color: var(--t3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.mrline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line2);
+  min-width: 0;
+}
+.mr-badge {
+  flex: none;
+  padding: 1px 5px;
+  border: 1px solid #43434f;
+  border-radius: 20px;
+  color: #9fb4d8;
+  font-size: 9px;
+  font-weight: 600;
+}
+.mr-state {
+  margin-left: auto;
+  color: var(--t3);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+/* --- состояния карточки --- */
+.detail-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin: auto;
+  padding: 26px 16px;
+  text-align: center;
+  color: var(--t3);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.detail-state b {
+  color: var(--t2);
+  font-size: 14px;
+  font-weight: 600;
+}
+.detail-state .more-btn {
+  margin-top: 8px;
+}
+.detail-state.detail-error b {
+  color: var(--warn);
+}
+
+/* --- поповер в менюбаре --- */
+.popover {
+  padding: 0;
+  gap: 0;
+}
+.popover-head {
+  padding: 14px 16px 10px;
+  align-items: flex-start;
+  margin: 0;
+}
+.popover-head button {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  color: var(--t3);
+  font-size: 15px;
+  line-height: 1;
+}
+.popover-head button:hover {
+  background: var(--raise);
+  color: var(--t1);
+}
+.popover-title {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.popover-sub {
+  margin-top: 3px;
+  font-size: 12.5px;
+  color: var(--t3);
+}
+.popover-dg {
+  margin: 0 16px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: none;
+}
+.popover-row {
+  display: flex;
+  gap: 9px;
+  align-items: baseline;
+  width: 100%;
+  text-align: left;
+  padding: 4px 4px;
+  border-radius: 5px;
+  color: var(--t2);
+  font-size: 12.5px;
+}
+.popover-row:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+.popover-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 8px 8px;
+}
+.prow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: 8px;
+  text-align: left;
+}
+.prow:hover {
+  background: var(--raise);
+}
+.prow .mono {
+  flex: none;
+  width: 64px;
+  font-size: 10.5px;
+}
+.prow-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--t1);
+}
+.prow-age {
+  flex: none;
+  font-size: 11px;
+  color: var(--t3);
+}
+.popover-empty {
+  padding: 8px 16px;
+}
+.popover-foot {
+  flex: none;
+  padding: 8px 10px;
+  margin: 0;
+}
+.popover-foot .primary {
+  flex: 1;
+}
+.popover-foot button:not(.primary) {
+  flex: 0 0 auto;
+  padding: 0 14px;
+}
+@media (min-width: 500px) {
+  .popover {
+    width: 392px;
+    height: auto;
+    max-height: calc(100vh - 24px);
+    margin: 12px auto;
+    border-radius: 10px;
+    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.6);
+  }
+}

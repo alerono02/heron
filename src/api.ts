@@ -148,9 +148,20 @@ const demoDetail = (id: string): TaskDetail => ({
     },
   ],
   links: [
-    { kind: "branch", reference: "feature/ABC-412-retries", title: null },
-    { kind: "commit", reference: "fix: retry every message in batch", title: "2д" },
-    { kind: "mr", reference: "!220 → develop", title: null },
+    { kind: "branch", reference: "feature/ABC-412-retries", title: null, updated_at: null },
+    {
+      kind: "commit",
+      reference: "a1b2c3d",
+      title: "fix: retry every message in batch",
+      updated_at: new Date(Date.now() - 2 * 86400000).toISOString(),
+    },
+    {
+      kind: "commit",
+      reference: "e4f5a6b",
+      title: "test: batch retry case",
+      updated_at: new Date(Date.now() - 3 * 86400000).toISOString(),
+    },
+    { kind: "mr", reference: "!220 develop", title: "open", updated_at: null },
   ],
 });
 
@@ -208,6 +219,15 @@ demoRows[4].boards = ["OIL-oil"];
 demoRows[5].boards = ["PH-ph"];
 demoRows[4].activity = [1, 0, 1, 1, 0, 1, 0];
 demoRows[5].activity = [0, 0, 0, 1, 0, 0, 0];
+const demoCommits: Record<string, number> = {
+  "ABC-412": 2,
+  "ABC-390": 2,
+  "PLAVNO-501": 3,
+  "OIL-10": 1,
+};
+demoRows.forEach((r) => {
+  r.commit_count = demoCommits[r.key] ?? 0;
+});
 
 export type AuthMode = "cloud" | "dc";
 
@@ -316,6 +336,27 @@ export const clearToken = (projectId: string) =>
   DEMO ? Promise.resolve() : invoke<void>("token_clear", { projectId });
 export const tokenPresent = (projectId: string) =>
   DEMO ? Promise.resolve(true) : invoke<boolean>("token_present", { projectId });
+
+const demoGitlabTokens = new Set<string>();
+export const setGitlabToken = (projectId: string, token: string) => {
+  if (DEMO) {
+    demoGitlabTokens.add(projectId);
+    return Promise.resolve();
+  }
+  return invoke<void>("gitlab_token_set", { projectId, token });
+};
+export const clearGitlabToken = (projectId: string) => {
+  if (DEMO) {
+    demoGitlabTokens.delete(projectId);
+    return Promise.resolve();
+  }
+  return invoke<void>("gitlab_token_clear", { projectId });
+};
+export const gitlabTokenPresent = (projectId: string) =>
+  DEMO
+    ? Promise.resolve(demoGitlabTokens.has(projectId))
+    : invoke<boolean>("gitlab_token_present", { projectId });
+
 export const testConnection = (projectId: string) =>
   DEMO ? Promise.resolve("Подключено (демо)") : invoke<string>("jira_test_connection", { projectId });
 
@@ -337,6 +378,8 @@ export interface TaskRow {
   status_category: string;
   updated: string;
   has_branch: boolean;
+  /** Сколько коммитов по ключу нашлось в клоне. */
+  commit_count?: number;
   mr_num: string | null;
   mr_target: string | null;
   is_mine: boolean;
@@ -371,6 +414,14 @@ export type DescriptionBlock =
   | { type: "quote"; blocks: DescriptionBlock[] }
   | { type: "rule" };
 
+export interface TaskLink {
+  kind: string;
+  reference: string;
+  title: string | null;
+  /** Для коммитов — дата коммита. */
+  updated_at?: string | null;
+}
+
 export interface TaskDetail {
   row: TaskRow;
   description: string;
@@ -380,7 +431,7 @@ export interface TaskDetail {
   epic_summary: string | null;
   fields: [string, string, string][];
   events: { kind: string; from_value: string | null; to_value: string | null; author: string | null; at: string }[];
-  links: { kind: string; reference: string; title: string | null }[];
+  links: TaskLink[];
 }
 
 export const listTasks = (filter: TaskFilter) =>

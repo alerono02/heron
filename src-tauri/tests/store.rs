@@ -1,5 +1,5 @@
 use heron_lib::jira::{Block, JiraIssue, Span};
-use heron_lib::store::{Store, TaskFilter};
+use heron_lib::store::{LinkRow, Store, TaskFilter};
 use std::collections::BTreeMap;
 
 fn issue(key: &str, status: &str, category: &str) -> JiraIssue {
@@ -227,6 +227,40 @@ fn old_plain_description_is_split_into_blocks_on_read() {
         detail.description_blocks[0],
         Block::Paragraph { .. }
     ));
+}
+
+#[test]
+fn task_row_counts_commits_by_key() {
+    let s = Store::open_in_memory().unwrap();
+    s.upsert_task("abc", &issue("ABC-11", "In Progress", "progress"), true).unwrap();
+    s.replace_links(
+        "abc:ABC-11",
+        &[
+            LinkRow {
+                kind: "branch".into(),
+                reference: "feature/ABC-11".into(),
+                title: None,
+                updated_at: None,
+            },
+            LinkRow {
+                kind: "commit".into(),
+                reference: "sha1".into(),
+                title: Some("fix: one".into()),
+                updated_at: Some("2026-12-05T10:00:00.000+0300".into()),
+            },
+            LinkRow {
+                kind: "commit".into(),
+                reference: "sha2".into(),
+                title: Some("test: two".into()),
+                updated_at: Some("2026-12-04T10:00:00.000+0300".into()),
+            },
+        ],
+    )
+    .unwrap();
+
+    let rows = s.list_tasks(TaskFilter::default()).unwrap();
+    assert!(rows[0].has_branch);
+    assert_eq!(rows[0].commit_count, 2);
 }
 
 #[test]

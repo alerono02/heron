@@ -3,9 +3,12 @@ import {
   type AuthMode,
   type ProjectConfig,
   type Settings,
+  clearGitlabToken,
   clearToken,
   getSettings,
+  gitlabTokenPresent,
   saveSettings,
+  setGitlabToken,
   setToken,
   testConnection,
   tokenPresent,
@@ -81,6 +84,8 @@ export default function SettingsSheet({
   const [settings, setSettings] = useState<Settings>({ projects: [] });
   const [tokens, setTokens] = useState<Record<string, string>>({});
   const [present, setPresent] = useState<Record<string, boolean>>({});
+  const [gitlabTokens, setGitlabTokens] = useState<Record<string, string>>({});
+  const [gitlabPresent, setGitlabPresent] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [check, setCheck] = useState<Record<string, string>>({});
@@ -113,6 +118,9 @@ export default function SettingsSheet({
       if (!p.id) return;
       tokenPresent(p.id)
         .then((ok) => setPresent((prev) => ({ ...prev, [p.id]: ok })))
+        .catch(() => {});
+      gitlabTokenPresent(p.id)
+        .then((ok) => setGitlabPresent((prev) => ({ ...prev, [p.id]: ok })))
         .catch(() => {});
     });
   }, [settings.projects]);
@@ -164,9 +172,15 @@ export default function SettingsSheet({
           id: p.id || slug(p.name) || `company-${i + 1}`,
         })),
       };
+      const savedGitlab: Record<string, boolean> = {};
       for (const p of filled.projects) {
         const token = tokens[p.id];
         if (token) await setToken(p.id, token);
+        const gitlab = gitlabTokens[p.id];
+        if (gitlab) {
+          await setGitlabToken(p.id, gitlab);
+          savedGitlab[p.id] = true;
+        }
       }
       await saveSettings(filled);
       setSettings(filled);
@@ -174,6 +188,8 @@ export default function SettingsSheet({
       localStorage.setItem("heron.aiPerms", JSON.stringify(perms));
       localStorage.setItem("heron.notify", JSON.stringify(notify));
       setTokens({});
+      setGitlabTokens({});
+      setGitlabPresent((prev) => ({ ...prev, ...savedGitlab }));
       setSaved(true);
       onToast?.("Настройки сохранены");
     } catch (e) {
@@ -192,6 +208,17 @@ export default function SettingsSheet({
       setPresent((prev) => ({ ...prev, [p.id]: true }));
     } catch (e) {
       setCheck((c) => ({ ...c, [p.id]: String(e) }));
+    }
+  };
+
+  const clearGitlab = async (p: ProjectConfig) => {
+    try {
+      await clearGitlabToken(p.id);
+      setGitlabPresent((prev) => ({ ...prev, [p.id]: false }));
+      setGitlabTokens((prev) => ({ ...prev, [p.id]: "" }));
+      onToast?.("Токен GitLab удалён");
+    } catch (e) {
+      setError(String(e));
     }
   };
 
@@ -474,8 +501,8 @@ export default function SettingsSheet({
                         <span className="mono">{repo(p).integration_branch || "—"}</span>
                       </span>
                       <span>
-                        <span className="k">Токен</span>{" "}
-                        {present[p.id] ? <span className="ok">есть</span> : "нет"}
+                        <span className="k">GitLab-токен</span>{" "}
+                        {gitlabPresent[p.id] ? <span className="ok">есть</span> : "нет"}
                       </span>
                     </div>
                     <div className="row-line">
@@ -512,11 +539,30 @@ export default function SettingsSheet({
                         spellCheck={false}
                       />
                     </div>
+                    <div className="row-line">
+                      <span className="lbl">GitLab-токен</span>
+                      <input
+                        aria-label={`GitLab-токен ${p.name || p.id}`}
+                        type="password"
+                        autoComplete="off"
+                        value={gitlabTokens[p.id] ?? ""}
+                        onChange={(e) =>
+                          setGitlabTokens((prev) => ({ ...prev, [p.id]: e.target.value }))
+                        }
+                        placeholder={gitlabPresent[p.id] ? "сохранён, введи новый" : "glpat-…"}
+                        spellCheck={false}
+                      />
+                      {gitlabPresent[p.id] && (
+                        <button className="btn" onClick={() => clearGitlab(p)}>
+                          Очистить
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
                 <div className="set-note">
                   Приложение только читает: ветки, коммиты, дифф. Интеграционная ветка задаёт, какие MR
-                  попадают в ревью. Токен GitLab пока задаётся вне интерфейса.
+                  попадают в ревью. Токен GitLab хранится в Keychain и нужен для поиска MR.
                 </div>
               </>
             )}

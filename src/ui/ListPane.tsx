@@ -1,8 +1,10 @@
+import { useEffect } from "react";
 import type { TaskRow } from "../api";
+import { commitCountLabel } from "./code-links";
 
 export function formatMeta(row: TaskRow): string {
   if (row.mr_num) return `${row.mr_num} → ${row.mr_target ?? "?"}`;
-  if (row.has_branch) return "есть ветка";
+  if (row.has_branch) return row.branch ?? "есть ветка";
   return row.status.trim() || "без статуса";
 }
 
@@ -68,6 +70,7 @@ export default function ListPane({
   query = null,
   loading = false,
   error = null,
+  onRetry,
 }: {
   rows: TaskRow[];
   selected: string | null;
@@ -76,12 +79,28 @@ export default function ListPane({
   query?: string | null;
   loading?: boolean;
   error?: string | null;
+  onRetry?: () => void;
 }) {
+  useEffect(() => {
+    if (!selected) return;
+    const node = document.querySelector(
+      `[data-task-id="${typeof CSS === "undefined" ? selected : CSS.escape(selected)}"]`,
+    );
+    node?.scrollIntoView({ block: "nearest" });
+  }, [selected]);
+
   if (error) {
     return (
       <div className="empty empty-error" role="alert">
         <b>Не удалось загрузить задачи</b>
         {error}
+        {onRetry && (
+          <div>
+            <button className="more-btn" onClick={onRetry}>
+              Повторить
+            </button>
+          </div>
+        )}
       </div>
     );
   }
@@ -115,6 +134,7 @@ export default function ListPane({
           {items.map((row) => (
             <button
               key={row.id}
+              data-task-id={row.id}
               className={`row ${row.id === selected ? "on" : ""}`}
               onClick={() => onSelect(row.id)}
             >
@@ -130,13 +150,26 @@ export default function ListPane({
                 <span className="ti">{row.title}</span>
               </span>
               <span className="row-meta">
-                <span className={`st st-${row.status_category}`}>{row.status}</span>
-                {row.mr_num && (
-                  <span className="branch">
-                    {row.mr_num} → {row.mr_target}
-                  </span>
+                {row.has_branch ? (
+                  <>
+                    <span className="branch">
+                      {row.mr_num && !row.is_mine
+                        ? `${row.mr_num} → ${row.mr_target ?? "?"}`
+                        : row.branch ?? "есть ветка"}
+                    </span>
+                    {row.mr_num ? (
+                      <span className="revtag">можно ревьюить</span>
+                    ) : (
+                      <span>{commitCountLabel(row.commit_count ?? 0)}</span>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <span className={`dot-st ${row.status_category}`} aria-hidden="true" />
+                    <span className={`st st-${row.status_category}`}>{row.status}</span>
+                    <span>кода нет</span>
+                  </>
                 )}
-                {row.mr_num && <span className="revtag">можно ревьюить</span>}
               </span>
               <span
                 className={`strip${(row.activity ?? []).some(Boolean) ? "" : " stale"}`}

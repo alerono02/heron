@@ -25,6 +25,12 @@ describe("formatMeta", () => {
     expect(formatMeta(base)).toBe("In Progress");
   });
 
+  it("shows the branch name when the task has code", () => {
+    expect(formatMeta({ ...base, has_branch: true, branch: "feature/ABC-1" })).toBe(
+      "feature/ABC-1",
+    );
+  });
+
   it("never returns an empty string", () => {
     expect(formatMeta({ ...base, status: "" }).length).toBeGreaterThan(0);
   });

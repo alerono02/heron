@@ -1,19 +1,34 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { type DigestItem, getDigest, syncNow } from "../api";
+import { type DigestItem, type TaskRow, getDigest, listTasks, syncNow } from "../api";
+import { weekdayDate } from "./ListHeader";
+import { relativeAge } from "./code-links";
+import { projectColor } from "./ListPane";
 
 export default function Popover() {
   const [items, setItems] = useState<DigestItem[]>([]);
+  const [rows, setRows] = useState<TaskRow[]>([]);
   const [status, setStatus] = useState("Загрузка…");
 
   useEffect(() => {
-    getDigest(true)
-      .then((d) => {
-        setItems(d);
-        setStatus(d.length ? "" : "Всё спокойно");
+    let alive = true;
+    Promise.all([
+      getDigest(true),
+      listTasks({ mine_only: true, project: null, jira_project: null, board: null, query: null }),
+    ])
+      .then(([digest, tasks]) => {
+        if (!alive) return;
+        setItems(digest);
+        setRows(tasks);
+        setStatus(digest.length ? "" : "Всё спокойно");
       })
-      .catch((e) => setStatus(String(e)));
+      .catch((e) => {
+        if (alive) setStatus(String(e));
+      });
+    return () => {
+      alive = false;
+    };
   }, []);
 
   const hide = () => getCurrentWindow().hide().catch(() => {});
@@ -23,33 +38,88 @@ export default function Popover() {
     hide();
   };
 
+  const openTask = async (taskId: string) => {
+    try {
+      localStorage.setItem("heron.openTask", taskId);
+    } catch {
+      /* localStorage может быть недоступен — окно всё равно откроем */
+    }
+    await openMain();
+  };
+
   return (
     <div className="popover">
       <div className="popover-head">
-        <span>Сегодня</span>
-        <button onClick={hide} aria-label="Закрыть">×</button>
-      </div>
-      {items.map((i) => (
-        <div className="popover-row" key={`${i.task_id}:${i.kind}`}>
-          <span className={`digest-dot d-${i.kind}`} />
-          <span className="digest-key">{i.key}</span>
-          <span className="digest-text">{i.text}</span>
+        <div>
+          <div className="popover-title">Что на мне</div>
+          <div className="popover-sub">{weekdayDate(new Date())}</div>
         </div>
-      ))}
+        <button onClick={hide} aria-label="Закрыть">
+          ×
+        </button>
+      </div>
+
+      {items.length > 0 && (
+        <div className="popover-dg">
+          {items.map((i) => (
+            <button
+              className="popover-row"
+              key={`${i.task_id}:${i.kind}`}
+              onClick={() => openTask(i.task_id)}
+            >
+              <span className={`digest-dot d-${i.kind}`} aria-hidden="true" />
+              <span className="digest-key" style={{ color: projectColor(i.key.split("-")[0]) }}>
+                {i.key}
+              </span>
+              <span className="digest-text">{i.text}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {rows.length > 0 && (
+        <div className="popover-list">
+          {rows.slice(0, 6).map((row) => (
+            <button className="prow" key={row.id} onClick={() => openTask(row.id)}>
+              <span
+                className="mono"
+                style={{ color: projectColor(row.jira_project || row.project_id) }}
+              >
+                {row.key}
+              </span>
+              <span className="prow-title">{row.title}</span>
+              <span className="prow-age">{relativeAge(row.updated)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       {status && <div className="popover-empty">{status}</div>}
+
       <div className="popover-foot">
+        <button className="primary" onClick={openMain}>
+          Открыть окно
+        </button>
         <button
           onClick={async () => {
             setStatus("Синхронизация…");
             await syncNow().catch(() => {});
-            setItems(await getDigest(true).catch(() => []));
-            setStatus("");
+            const [digest, tasks] = await Promise.all([
+              getDigest(true).catch(() => []),
+              listTasks({
+                mine_only: true,
+                project: null,
+                jira_project: null,
+                board: null,
+                query: null,
+              }).catch(() => []),
+            ]);
+            setItems(digest);
+            setRows(tasks);
+            setStatus(digest.length ? "" : "Всё спокойно");
           }}
         >
           Обновить
-        </button>
-        <button className="primary" onClick={openMain}>
-          Открыть окно
         </button>
       </div>
     </div>

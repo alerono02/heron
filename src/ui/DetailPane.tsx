@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   type TaskDetail,
   type Transition,
@@ -8,6 +8,7 @@ import {
 } from "../api";
 import Composer from "./Composer";
 import Description, { blocksText, plainBlocks } from "./Description";
+import { groupCodeLinks, mrLabel, mrStateLabel, relativeAge } from "./code-links";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { jiraColor, jiraLabel } from "./ListPane";
 
@@ -70,17 +71,23 @@ export default function DetailPane({
   const [menuOpen, setMenuOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
 
-  const reload = () => {
+  const reload = useCallback(() => {
     if (!taskId) return;
+    setError(null);
     getTask(taskId)
       .then(setDetail)
       .catch((e) => setError(String(e)));
     taskTransitions(taskId)
       .then(setTransitions)
       .catch(() => setTransitions([]));
-  };
+  }, [taskId]);
 
-  useEffect(reload, [taskId]);
+  useEffect(() => {
+    setDetail(null);
+    setExpanded(false);
+    setMenuOpen(false);
+    reload();
+  }, [reload]);
 
   if (!taskId) {
     return (
@@ -89,13 +96,31 @@ export default function DetailPane({
       </div>
     );
   }
-  if (error) return <div className="pane-body err">{error}</div>;
-  if (!detail) return <div className="pane-body">Загрузка…</div>;
+  if (error) {
+    return (
+      <div className="detail-state detail-error" role="alert">
+        <b>Не удалось открыть задачу</b>
+        <span>{error}</span>
+        <button className="more-btn" onClick={reload}>
+          Повторить
+        </button>
+      </div>
+    );
+  }
+  if (!detail) {
+    return (
+      <div className="detail-state detail-loading" role="status">
+        <b>Загрузка задачи…</b>
+        <span>Читаю снимок Jira и кода.</span>
+      </div>
+    );
+  }
 
   const row = detail.row;
 
   const comments = detail.events.filter((e) => e.kind === "comment");
   const links = detail.links;
+  const code = groupCodeLinks(links);
   const [left, right] = fieldsToRows(detail.fields);
   const blocks =
     detail.description_blocks?.length
@@ -206,16 +231,44 @@ export default function DetailPane({
               <span>Код по ключу</span>
               <span>ветка, коммиты, MR</span>
             </div>
-            {links.length === 0 ? (
+            {!code.branch && code.commits.length === 0 && !code.mr && (
               <div className="codewrap-empty">Веток и коммитов по ключу нет.</div>
-            ) : (
-              links.map((l) => (
-                <div className="link-row" key={`${l.kind}:${l.reference}`}>
-                  <span className="link-kind">{l.kind}</span>
-                  <span className="mono">{l.reference}</span>
-                  {l.title && <span className="link-title">{l.title}</span>}
-                </div>
-              ))
+            )}
+            {code.branch && (
+              <div className="branchline">
+                <svg width="11" height="11" viewBox="0 0 11 11" fill="none" aria-hidden="true">
+                  <circle cx="2.8" cy="2.6" r="1.5" stroke="currentColor" strokeWidth="1.1" />
+                  <circle cx="2.8" cy="8.4" r="1.5" stroke="currentColor" strokeWidth="1.1" />
+                  <circle cx="8.2" cy="2.6" r="1.5" stroke="currentColor" strokeWidth="1.1" />
+                  <path
+                    d="M2.8 4.1v2.8M8.2 4.1c0 2.2-2 2.6-3.6 3"
+                    stroke="currentColor"
+                    strokeWidth="1.1"
+                  />
+                </svg>
+                <span className="m">{code.branch}</span>
+              </div>
+            )}
+            {code.commits.length > 0 && (
+              <div className="commits">
+                {code.commits.map((commit) => (
+                  <div className="cm" key={`${commit.reference}:${commit.title ?? ""}`}>
+                    <span className="msg" title={commit.title ?? commit.reference}>
+                      {commit.title ?? commit.reference}
+                    </span>
+                    <span className="t">{relativeAge(commit.updated_at)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {code.mr && (
+              <div className="mrline">
+                <span className="mr-badge">MR</span>
+                <span className="mono">{mrLabel(code.mr.reference)}</span>
+                {mrStateLabel(code.mr.title) && (
+                  <span className="mr-state">{mrStateLabel(code.mr.title)}</span>
+                )}
+              </div>
             )}
           </div>
 

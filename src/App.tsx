@@ -5,6 +5,7 @@ import Digest from "./ui/Digest";
 import { BoardView, MatrixView } from "./ui/views";
 import ListPane, { jiraColor, jiraLabel, projectColor } from "./ui/ListPane";
 import ListHeader, { countLabel } from "./ui/ListHeader";
+import { nextSelection } from "./ui/selection";
 import Mark from "./ui/Mark";
 import SettingsSheet from "./ui/SettingsSheet";
 import "./ui/styles/tokens.css";
@@ -125,10 +126,45 @@ export default function App() {
     load().catch((e) => setStatus(String(e)));
   }, [load]);
 
-  // ⌘K — фокус поиска, Esc — сброс запроса. Пока настройки открыты, Esc
-  // закрывает их первыми, как в прототипе.
+  // Поповер в менюбаре передаёт выбранную задачу через localStorage:
+  // главное окно получает фокус и открывает её карточку.
+  useEffect(() => {
+    const read = () => {
+      try {
+        const id = localStorage.getItem("heron.openTask");
+        if (id) {
+          localStorage.removeItem("heron.openTask");
+          setSelected(id);
+        }
+      } catch {
+        /* localStorage может быть недоступен */
+      }
+    };
+    read();
+    window.addEventListener("focus", read);
+    return () => window.removeEventListener("focus", read);
+  }, []);
+
+  // ⌘K — фокус поиска, ⌘, — настройки, Esc — сброс запроса. Пока настройки
+  // открыты, Esc закрывает их первыми, как в прототипе.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (settingsOpen) {
+          setSettingsOpen(false);
+          return;
+        }
+        if (query) {
+          e.preventDefault();
+          setQuery("");
+          setAppliedQuery("");
+          searchRef.current?.blur();
+          return;
+        }
+        if (document.activeElement === searchRef.current) searchRef.current?.blur();
+        return;
+      }
+      if (settingsOpen) return;
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -136,19 +172,10 @@ export default function App() {
         searchRef.current?.select();
         return;
       }
-      if (e.key !== "Escape") return;
-      if (settingsOpen) {
-        setSettingsOpen(false);
-        return;
-      }
-      if (query) {
+      if (mod && e.key === ",") {
         e.preventDefault();
-        setQuery("");
-        setAppliedQuery("");
-        searchRef.current?.blur();
-        return;
+        setSettingsOpen(true);
       }
-      if (document.activeElement === searchRef.current) searchRef.current?.blur();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -215,6 +242,33 @@ export default function App() {
   const visibleRows = showReview ? reviewRows : rows;
   const showDigest =
     mode === "list" && !appliedQuery && !showReview && !project && !jira && !board;
+
+  // ↑/↓ по текущему списку, без перехвата стрелок в полях ввода.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (settingsOpen) return;
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const next = nextSelection(
+        visibleRows.map((r) => r.id),
+        selected,
+        e.key === "ArrowDown" ? 1 : -1,
+      );
+      if (!next) return;
+      e.preventDefault();
+      setSelected(next);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [visibleRows, selected, settingsOpen]);
 
   return (
     <div className={`app mode-${mode} ${collapsed ? "collapsed" : ""}`}>
@@ -289,6 +343,7 @@ export default function App() {
                 setProject(null);
                 setJira(null);
                 setBoard(null);
+                setShowReview(false);
               }}
             >
               <span className="dot" />
@@ -413,6 +468,7 @@ export default function App() {
                 query={appliedQuery || null}
                 loading={loading}
                 error={loadError}
+                onRetry={load}
               />
             </>
           )}

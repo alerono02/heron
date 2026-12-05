@@ -113,3 +113,17 @@ pub fn load_gitlab_token(project_id: &str) -> Option<String> {
         .get_password()
         .ok()
 }
+
+pub fn delete_gitlab_token(project_id: &str) -> std::result::Result<(), SecretError> {
+    if let Some(path) = dev_file(project_id, "-gitlab") {
+        let _ = std::fs::remove_file(path);
+        return Ok(());
+    }
+    match Entry::new(&format!("{SERVICE}-gitlab"), project_id)
+        .map_err(map_err)?
+        .delete_credential()
+    {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Err(e) => Err(map_err(e)),
+    }
+}

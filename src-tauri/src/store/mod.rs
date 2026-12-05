@@ -45,6 +45,8 @@ pub struct TaskRow {
     pub status_category: String,
     pub updated: String,
     pub has_branch: bool,
+    /// Сколько коммитов по ключу нашлось в клоне.
+    pub commit_count: usize,
     pub mr_num: Option<String>,
     pub mr_target: Option<String>,
     pub is_mine: bool,
@@ -206,6 +208,7 @@ impl Store {
             "SELECT t.id, t.jira_key, t.project_id, t.summary, t.status, t.status_category,
                     t.updated_at, t.is_mine,
                     (SELECT COUNT(*) FROM link l WHERE l.task_id = t.id AND l.kind = 'branch'),
+                    (SELECT COUNT(*) FROM link l WHERE l.task_id = t.id AND l.kind = 'commit'),
                     (SELECT l.reference FROM link l WHERE l.task_id = t.id AND l.kind = 'mr' LIMIT 1),
                     (SELECT l.reference FROM link l WHERE l.task_id = t.id AND l.kind = 'branch' LIMIT 1),
                     (SELECT group_concat(tb.board_id) FROM task_board tb WHERE tb.task_id = t.id),
@@ -240,7 +243,7 @@ impl Store {
         let mut stmt = self.conn.prepare(&sql)?;
         let rows = stmt
             .query_map(rusqlite::params_from_iter(args), |r| {
-                let mr: Option<String> = r.get(9)?;
+                let mr: Option<String> = r.get(10)?;
                 let (mr_num, mr_target) = match mr {
                     Some(spec) => {
                         let mut parts = spec.splitn(2, ' ');
@@ -261,13 +264,14 @@ impl Store {
                     updated: r.get(6)?,
                     is_mine: r.get::<_, i64>(7)? == 1,
                     has_branch: r.get::<_, i64>(8)? > 0,
+                    commit_count: r.get::<_, i64>(9)? as usize,
                     mr_num,
                     mr_target,
-                    branch: r.get(10)?,
+                    branch: r.get(11)?,
                     activity: Vec::new(),
-                    boards: split_boards(r.get::<_, Option<String>>(11)?),
-                    due: r.get(12)?,
-                    jira_project: r.get(13)?,
+                    boards: split_boards(r.get::<_, Option<String>>(12)?),
+                    due: r.get(13)?,
+                    jira_project: r.get(14)?,
                 })
             })?
             .collect::<std::result::Result<Vec<_>, _>>()?;
@@ -322,6 +326,7 @@ impl Store {
                         updated: r.get(6)?,
                         is_mine: r.get::<_, i64>(7)? == 1,
                         has_branch: false,
+                        commit_count: 0,
                         mr_num: None,
                         mr_target: None,
                         branch: None,
@@ -459,6 +464,7 @@ impl Store {
             "SELECT t.id, t.jira_key, t.project_id, t.summary, t.status, t.status_category,
                     t.updated_at, t.is_mine,
                     (SELECT COUNT(*) FROM link l WHERE l.task_id = t.id AND l.kind = 'branch'),
+                    (SELECT COUNT(*) FROM link l WHERE l.task_id = t.id AND l.kind = 'commit'),
                     (SELECT l.reference FROM link l WHERE l.task_id = t.id AND l.kind = 'mr' LIMIT 1),
                     (SELECT l.reference FROM link l WHERE l.task_id = t.id AND l.kind = 'branch' LIMIT 1),
                     (SELECT group_concat(tb.board_id) FROM task_board tb WHERE tb.task_id = t.id),
@@ -470,7 +476,7 @@ impl Store {
         )?;
         let rows = stmt
             .query_map([], |r| {
-                let mr: Option<String> = r.get(9)?;
+                let mr: Option<String> = r.get(10)?;
                 let (mr_num, mr_target) = match mr {
                     Some(spec) => {
                         let mut parts = spec.splitn(2, ' ');
@@ -488,13 +494,14 @@ impl Store {
                     updated: r.get(6)?,
                     is_mine: r.get::<_, i64>(7)? == 1,
                     has_branch: r.get::<_, i64>(8)? > 0,
+                    commit_count: r.get::<_, i64>(9)? as usize,
                     mr_num,
                     mr_target,
-                    branch: r.get(10)?,
+                    branch: r.get(11)?,
                     activity: Vec::new(),
-                    boards: split_boards(r.get::<_, Option<String>>(11)?),
-                    due: r.get(12)?,
-                    jira_project: r.get(13)?,
+                    boards: split_boards(r.get::<_, Option<String>>(12)?),
+                    due: r.get(13)?,
+                    jira_project: r.get(14)?,
                 })
             })?
             .collect::<std::result::Result<Vec<_>, _>>()?;
