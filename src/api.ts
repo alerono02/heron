@@ -30,3 +30,5 @@ export const clearToken = (projectId: string) =>
   invoke<void>("token_clear", { projectId });
 export const tokenPresent = (projectId: string) =>
   invoke<boolean>("token_present", { projectId });
+export const testConnection = (projectId: string) =>
+  invoke<string>("jira_test_connection", { projectId });

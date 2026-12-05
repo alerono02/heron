@@ -2,6 +2,7 @@ use tauri::menu::{Menu, MenuItem};
 use tauri::Manager;
 
 pub mod commands;
+pub mod jira;
 pub mod secrets;
 pub mod settings;
 
@@ -24,7 +25,8 @@ pub fn run() {
             commands::token_set,
             commands::token_clear,
             commands::token_present,
-            commands::project_validate
+            commands::project_validate,
+            commands::jira_test_connection
         ])
         .setup(|app| {
             let quit = MenuItem::with_id(app, "quit", "Выйти из Heron", true, None::<&str>)?;

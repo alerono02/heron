@@ -1,0 +1,427 @@
+use base64::Engine;
+use serde_json::Value;
+use std::collections::BTreeMap;
+
+use crate::settings::{AuthMode, ProjectConfig};
+
+#[derive(Debug, thiserror::Error)]
+pub enum JiraError {
+    #[error("Jira ответила {status}: {message}")]
+    Http { status: u16, message: String },
+    #[error("Не удалось разобрать ответ Jira: {0}")]
+    Parse(String),
+    #[error("Сеть: {0}")]
+    Network(String),
+    #[error("Нет токена для проекта {0}")]
+    NoToken(String),
+}
+
+pub type Result<T> = std::result::Result<T, JiraError>;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Comment {
+    pub id: String,
+    pub author: String,
+    pub body: String,
+    pub created: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Transition {
+    pub id: String,
+    pub name: String,
+    pub to_status: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct JiraIssue {
+    pub key: String,
+    pub summary: String,
+    pub status: String,
+    pub status_category: String,
+    pub description: String,
+    pub updated: String,
+    pub assignee: Option<String>,
+    pub reporter: Option<String>,
+    pub epic_key: Option<String>,
+    pub epic_summary: Option<String>,
+    pub fields: BTreeMap<String, String>,
+    pub comments: Vec<Comment>,
+}
+
+pub struct JiraClient {
+    base_url: String,
+    api: &'static str,
+    auth: String,
+    http: reqwest::Client,
+}
+
+impl JiraClient {
+    pub fn new(cfg: &ProjectConfig, token: String) -> JiraClient {
+        let auth = match cfg.auth {
+            AuthMode::Cloud => {
+                let email = cfg.email.clone().unwrap_or_default();
+                let raw = format!("{email}:{token}");
+                let encoded = base64::engine::general_purpose::STANDARD.encode(raw);
+                format!("Basic {encoded}")
+            }
+            AuthMode::DataCenter => format!("Bearer {token}"),
+        };
+        let api = match cfg.auth {
+            AuthMode::Cloud => "rest/api/3",
+            AuthMode::DataCenter => "rest/api/2",
+        };
+        JiraClient {
+            base_url: cfg.base_url.trim_end_matches('/').to_string(),
+            api,
+            auth,
+            http: reqwest::Client::new(),
+        }
+    }
+
+    pub fn auth_header(&self) -> &str {
+        &self.auth
+    }
+
+    pub fn api_version(&self) -> u8 {
+        if self.api.ends_with('3') { 3 } else { 2 }
+    }
+
+    async fn get_json(&self, path: &str) -> Result<Value> {
+        let url = format!("{}/{api}/{path}", self.base_url, api = self.api);
+        let resp = self
+            .http
+            .get(&url)
+            .header("Authorization", &self.auth)
+            .header("Accept", "application/json")
+            .send()
+            .await
+            .map_err(|e| JiraError::Network(e.to_string()))?;
+
+        let status = resp.status();
+        let text = resp
+            .text()
+            .await
+            .map_err(|e| JiraError::Network(e.to_string()))?;
+
+        if !status.is_success() {
+            let message = serde_json::from_str::<Value>(&text)
+                .ok()
+                .and_then(|v| {
+                    v.get("errorMessages")
+                        .and_then(|m| m.get(0))
+                        .and_then(|m| m.as_str())
+                        .map(|s| s.to_string())
+                })
+                .unwrap_or_else(|| text.chars().take(300).collect());
+            return Err(JiraError::Http {
+                status: status.as_u16(),
+                message,
+            });
+        }
+
+        serde_json::from_str(&text).map_err(|e| JiraError::Parse(e.to_string()))
+    }
+
+    pub async fn search(&self, jql: &str, fields: &[&str]) -> Result<Vec<JiraIssue>> {
+        let mut out = Vec::new();
+        let mut start_at = 0usize;
+        let page = 100usize;
+        let flds = fields.join(",");
+        loop {
+            let path = format!(
+                "search?jql={}&fields={}&startAt={start_at}&maxResults={page}",
+                urlencode(jql),
+                urlencode(&flds)
+            );
+            let v = self.get_json(&path).await?;
+            let issues = v
+                .get("issues")
+                .and_then(|i| i.as_array())
+                .ok_or_else(|| JiraError::Parse("в ответе нет issues".into()))?;
+            for raw in issues {
+                out.push(parse_issue_value(raw, self.api_version())?);
+            }
+            let total = v.get("total").and_then(|t| t.as_u64()).unwrap_or(0) as usize;
+            start_at += issues.len();
+            if issues.is_empty() || start_at >= total {
+                break;
+            }
+        }
+        Ok(out)
+    }
+
+    pub async fn issue(&self, key: &str) -> Result<JiraIssue> {
+        let v = self
+            .get_json(&format!("issue/{key}?expand=renderedFields"))
+            .await?;
+        parse_issue_value(&v, self.api_version())
+    }
+
+    pub async fn myself(&self) -> Result<String> {
+        let v = self.get_json("myself").await?;
+        Ok(v.get("displayName")
+            .and_then(|n| n.as_str())
+            .unwrap_or("неизвестный пользователь")
+            .to_string())
+    }
+
+    pub async fn transitions(&self, key: &str) -> Result<Vec<Transition>> {
+        let v = self.get_json(&format!("issue/{key}/transitions")).await?;
+        let list = v
+            .get("transitions")
+            .and_then(|t| t.as_array())
+            .cloned()
+            .unwrap_or_default();
+        Ok(list
+            .iter()
+            .map(|t| Transition {
+                id: t
+                    .get("id")
+                    .and_then(|i| i.as_str())
+                    .unwrap_or_default()
+                    .to_string(),
+                name: t
+                    .get("name")
+                    .and_then(|i| i.as_str())
+                    .unwrap_or_default()
+                    .to_string(),
+                to_status: t
+                    .get("to")
+                    .and_then(|to| to.get("name"))
+                    .and_then(|n| n.as_str())
+                    .unwrap_or_default()
+                    .to_string(),
+            })
+            .collect())
+    }
+}
+
+pub fn parse_issue(json: &str, api_version: u8) -> Result<JiraIssue> {
+    let v: Value = serde_json::from_str(json).map_err(|e| JiraError::Parse(e.to_string()))?;
+    parse_issue_value(&v, api_version)
+}
+
+pub fn parse_issue_value(v: &Value, api_version: u8) -> Result<JiraIssue> {
+    let key = v
+        .get("key")
+        .and_then(|k| k.as_str())
+        .ok_or_else(|| JiraError::Parse("у задачи нет key".into()))?
+        .to_string();
+    let f = v.get("fields").cloned().unwrap_or(Value::Null);
+
+    let status = f
+        .get("status")
+        .and_then(|s| s.get("name"))
+        .and_then(|n| n.as_str())
+        .unwrap_or_default()
+        .to_string();
+
+    let status_category = match f
+        .get("status")
+        .and_then(|s| s.get("statusCategory"))
+        .and_then(|c| c.get("key"))
+        .and_then(|k| k.as_str())
+        .unwrap_or("indeterminate")
+    {
+        "new" => "todo",
+        "done" => "done",
+        _ => "progress",
+    }
+    .to_string();
+
+    let description = match f.get("description") {
+        Some(Value::String(s)) => s.replace("\r\n", "\n"),
+        Some(v) => adf_to_text(v),
+        None => String::new(),
+    };
+
+    let epic_key = f
+        .get("parent")
+        .and_then(|p| p.get("key"))
+        .and_then(|k| k.as_str())
+        .map(|s| s.to_string());
+    let epic_summary = f
+        .get("parent")
+        .and_then(|p| p.get("fields"))
+        .and_then(|p| p.get("summary"))
+        .and_then(|s| s.as_str())
+        .map(|s| s.to_string());
+
+    let comments = f
+        .get("comment")
+        .and_then(|c| c.get("comments"))
+        .and_then(|c| c.as_array())
+        .map(|list| {
+            list.iter()
+                .map(|c| Comment {
+                    id: c
+                        .get("id")
+                        .and_then(|i| i.as_str())
+                        .unwrap_or_default()
+                        .to_string(),
+                    author: c
+                        .get("author")
+                        .and_then(|a| a.get("displayName"))
+                        .and_then(|n| n.as_str())
+                        .unwrap_or_default()
+                        .to_string(),
+                    body: match c.get("body") {
+                        Some(Value::String(s)) => s.clone(),
+                        Some(v) => adf_to_text(v),
+                        None => String::new(),
+                    },
+                    created: c
+                        .get("created")
+                        .and_then(|i| i.as_str())
+                        .unwrap_or_default()
+                        .to_string(),
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+
+    let mut fields = BTreeMap::new();
+    if let Some(obj) = f.as_object() {
+        for (k, val) in obj {
+            if matches!(
+                k.as_str(),
+                "summary" | "status" | "description" | "comment" | "parent" | "updated"
+                    | "assignee" | "reporter"
+            ) {
+                continue;
+            }
+            if let Some(s) = field_to_string(val) {
+                fields.insert(k.clone(), s);
+            }
+        }
+    }
+
+    Ok(JiraIssue {
+        key,
+        summary: f
+            .get("summary")
+            .and_then(|s| s.as_str())
+            .unwrap_or_default()
+            .to_string(),
+        status,
+        status_category,
+        description,
+        updated: f
+            .get("updated")
+            .and_then(|s| s.as_str())
+            .unwrap_or_default()
+            .to_string(),
+        assignee: display_name(f.get("assignee")),
+        reporter: display_name(f.get("reporter")),
+        epic_key,
+        epic_summary,
+        fields,
+        comments,
+    })
+}
+
+fn display_name(v: Option<&Value>) -> Option<String> {
+    v.and_then(|v| v.get("displayName"))
+        .and_then(|n| n.as_str())
+        .map(|s| s.to_string())
+}
+
+fn field_to_string(v: &Value) -> Option<String> {
+    match v {
+        Value::String(s) if s.is_empty() => None,
+        Value::String(s) => Some(s.clone()),
+        Value::Number(n) => Some(n.to_string()),
+        Value::Bool(b) => Some(if *b { "да" } else { "нет" }.to_string()),
+        Value::Object(o) => o
+            .get("displayName")
+            .or_else(|| o.get("value"))
+            .or_else(|| o.get("name"))
+            .and_then(|x| x.as_str())
+            .map(|s| s.to_string()),
+        Value::Array(items) => {
+            let parts: Vec<String> = items.iter().filter_map(field_to_string).collect();
+            if parts.is_empty() {
+                None
+            } else {
+                Some(parts.join(", "))
+            }
+        }
+        _ => None,
+    }
+}
+
+fn adf_to_text(v: &Value) -> String {
+    let mut out = String::new();
+    walk(v, &mut out, 0);
+    out.trim().to_string()
+}
+
+fn walk(node: &Value, out: &mut String, depth: usize) {
+    match node.get("type").and_then(|t| t.as_str()).unwrap_or_default() {
+        "text" => {
+            if let Some(t) = node.get("text").and_then(|t| t.as_str()) {
+                out.push_str(t);
+            }
+        }
+        "hardBreak" => out.push('\n'),
+        "paragraph" | "heading" => {
+            if let Some(children) = node.get("content").and_then(|c| c.as_array()) {
+                for child in children {
+                    walk(child, out, depth);
+                }
+            }
+            out.push_str("\n\n");
+        }
+        "bulletList" | "orderedList" => {
+            if let Some(items) = node.get("content").and_then(|c| c.as_array()) {
+                for (i, item) in items.iter().enumerate() {
+                    let marker = if node.get("type").and_then(|t| t.as_str()) == Some("orderedList") {
+                        format!("{}. ", i + 1)
+                    } else {
+                        "• ".to_string()
+                    };
+                    out.push_str(&marker);
+                    if let Some(children) = item.get("content").and_then(|c| c.as_array()) {
+                        for child in children {
+                            walk(child, out, depth + 1);
+                        }
+                    }
+                    while out.ends_with("\n\n") {
+                        out.pop();
+                    }
+                    out.push('\n');
+                }
+                out.push('\n');
+            }
+        }
+        "codeBlock" => {
+            if let Some(children) = node.get("content").and_then(|c| c.as_array()) {
+                for child in children {
+                    walk(child, out, depth);
+                }
+            }
+            out.push_str("\n\n");
+        }
+        _ => {
+            if let Some(children) = node.get("content").and_then(|c| c.as_array()) {
+                for child in children {
+                    walk(child, out, depth);
+                }
+            }
+        }
+    }
+}
+
+fn urlencode(s: &str) -> String {
+    let mut out = String::new();
+    for b in s.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(b as char)
+            }
+            _ => out.push_str(&format!("%{b:02X}")),
+        }
+    }
+    out
+}

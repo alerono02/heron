@@ -7,6 +7,7 @@ import {
   getSettings,
   saveSettings,
   setToken,
+  testConnection,
   tokenPresent,
 } from "../api";
 
@@ -26,6 +27,7 @@ export default function SettingsSheet({ onClose }: { onClose: () => void }) {
   const [present, setPresent] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [check, setCheck] = useState<Record<string, string>>({});
 
   useEffect(() => {
     getSettings()
@@ -143,6 +145,21 @@ export default function SettingsSheet({ onClose }: { onClose: () => void }) {
                 />
               </label>
               <div className="row-actions">
+                <button
+                  onClick={async () => {
+                    try {
+                      const typed = tokens[p.id];
+                      if (typed) await setToken(p.id, typed);
+                      const msg = await testConnection(p.id);
+                      setCheck((c) => ({ ...c, [p.id]: msg }));
+                      setPresent((prev) => ({ ...prev, [p.id]: true }));
+                    } catch (e) {
+                      setCheck((c) => ({ ...c, [p.id]: String(e) }));
+                    }
+                  }}
+                >
+                  Проверить подключение
+                </button>
                 {present[p.id] && (
                   <button
                     onClick={async () => {
@@ -164,6 +181,11 @@ export default function SettingsSheet({ onClose }: { onClose: () => void }) {
                   Удалить проект
                 </button>
               </div>
+              {check[p.id] && (
+                <div className={check[p.id].startsWith("Подключено") ? "ok" : "err"}>
+                  {check[p.id]}
+                </div>
+              )}
             </div>
           ))}
 

@@ -1,0 +1,14 @@
+{
+  "key": "PROJ-88",
+  "id": "20002",
+  "fields": {
+    "summary": "Миграция конфигов на Vault",
+    "status": { "name": "In Progress", "statusCategory": { "key": "indeterminate" } },
+    "description": "Перенести секреты из переменных окружения в Vault.\r\nСтарый конфиг удалить после проверки.",
+    "updated": "2026-12-03T09:10:00.000+0300",
+    "assignee": { "displayName": "Александр Рыбаков" },
+    "reporter": { "displayName": "Игорь Лебедев" },
+    "parent": null,
+    "comment": { "comments": [] }
+  }
+}

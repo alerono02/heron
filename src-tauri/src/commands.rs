@@ -1,3 +1,4 @@
+use crate::jira::JiraClient;
 use crate::secrets;
 use crate::settings::{ProjectConfig, Settings};
 
@@ -36,4 +37,20 @@ pub fn token_present(project_id: String) -> bool {
 #[tauri::command]
 pub fn project_validate(project: ProjectConfig) -> Result<(), String> {
     project.validate().map_err(err)
+}
+
+#[tauri::command]
+pub async fn jira_test_connection(project_id: String) -> Result<String, String> {
+    let settings = Settings::load().map_err(err)?;
+    let project = settings
+        .projects
+        .iter()
+        .find(|p| p.id == project_id)
+        .ok_or_else(|| format!("Проект [{project_id}] не найден в настройках"))?;
+    let token = secrets::load_token(&project_id).map_err(err)?;
+    let client = JiraClient::new(project, token);
+    match client.myself().await {
+        Ok(name) => Ok(format!("Подключено как {name}")),
+        Err(e) => Err(e.to_string()),
+    }
 }

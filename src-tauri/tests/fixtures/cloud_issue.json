@@ -1,0 +1,31 @@
+{
+  "key": "ABC-412",
+  "id": "10001",
+  "fields": {
+    "summary": "Починить ретрай в очереди",
+    "status": { "name": "In Progress", "statusCategory": { "key": "indeterminate" } },
+    "description": {
+      "type": "doc", "version": 1, "content": [
+        { "type": "paragraph", "content": [
+          { "type": "text", "text": "После падения воркера задачи теряются: ретрай срабатывает, но только для первого сообщения." }
+        ]},
+        { "type": "bulletList", "content": [
+          { "type": "listItem", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "пункт один" }] }] },
+          { "type": "listItem", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "пункт два" }] }] },
+          { "type": "listItem", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "пункт три" }] }] }
+        ]}
+      ]
+    },
+    "updated": "2026-12-05T10:42:00.000+0300",
+    "assignee": { "displayName": "Анна Ширшова" },
+    "reporter": { "displayName": "Марина Ковалёва" },
+    "parent": { "key": "ABC-100", "fields": { "summary": "Биллинг: новый шлюз" } },
+    "comment": { "comments": [
+      { "id": "1", "author": { "displayName": "Марина" },
+        "body": { "type": "doc", "version": 1, "content": [
+          { "type": "paragraph", "content": [{ "type": "text", "text": "Логи приложила, на стейдже воспроизводится." }] }
+        ]},
+        "created": "2026-12-04T12:00:00.000+0300" }
+    ]}
+  }
+}
