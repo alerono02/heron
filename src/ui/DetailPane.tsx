@@ -27,10 +27,7 @@ const LABELS: Record<string, string> = {
   duedate: "Срок",
 };
 
-export function fieldsToRows(fields: [string, string][]) {
-  const half = Math.ceil(fields.length / 2);
-  return [fields.slice(0, half), fields.slice(half)];
-}
+import { fieldsToRows } from "./detail-helpers";
 
 const label = (k: string) => LABELS[k] ?? k.replace(/^customfield_\d+$/, "Поле Jira");
 

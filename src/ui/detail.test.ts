@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fieldsToRows } from "./DetailPane";
+import { fieldsToRows } from "./detail-helpers";
 
 describe("fieldsToRows", () => {
   it("splits fields into two columns without losing order", () => {

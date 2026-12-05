@@ -19,6 +19,8 @@ const blank = (): ProjectConfig => ({
   email: "",
   jql: "assignee = currentUser()",
   repos: [],
+  boards: [],
+  color: null,
 });
 
 export default function SettingsSheet({ onClose }: { onClose: () => void }) {
@@ -139,6 +141,14 @@ export default function SettingsSheet({ onClose }: { onClose: () => void }) {
                   <button onClick={() => update(i, { auth: "dc" })}>Переключить на Data Center</button>
                 </div>
               )}
+              <label>
+                Цвет проекта (ключ задачи)
+                <input
+                  value={p.color ?? ""}
+                  onChange={(e) => update(i, { color: e.target.value || null })}
+                  placeholder="#6fc2bd"
+                />
+              </label>
               <label>
                 JQL
                 <input

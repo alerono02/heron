@@ -118,6 +118,9 @@ export interface ProjectConfig {
   email: string | null;
   jql: string;
   repos: RepoConfig[];
+  boards: { id: string; name: string; jql: string }[];
+  mr_base_url?: string | null;
+  color?: string | null;
 }
 
 export interface Settings {

@@ -56,6 +56,8 @@ pub struct ProjectConfig {
     pub mr_base_url: Option<String>,
     #[serde(default)]
     pub boards: Vec<BoardConfig>,
+    #[serde(default)]
+    pub color: Option<String>,
 }
 
 #[derive(Debug, thiserror::Error)]

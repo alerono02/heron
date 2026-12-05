@@ -11,6 +11,7 @@ fn valid_cloud() -> ProjectConfig {
         repos: Vec::new(),
         mr_base_url: None,
         boards: Vec::new(),
+        color: None,
     }
 }
 

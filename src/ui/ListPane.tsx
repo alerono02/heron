@@ -8,7 +8,9 @@ export function formatMeta(row: TaskRow): string {
 
 const COLORS = ["#6fc2bd", "#c39bf0", "#8fa3b8", "#d7b06a", "#9fb4d8"];
 
-export function projectColor(id: string) {
+export function projectColor(id: string, projects: { id: string; color?: string | null }[] = []) {
+  const configured = projects.find((p) => p.id === id)?.color;
+  if (configured) return configured;
   let h = 0;
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
   return COLORS[h % COLORS.length];

@@ -13,6 +13,7 @@ fn project(boards: usize) -> ProjectConfig {
         jql: "project = ABC".into(),
         repos: Vec::new(),
         mr_base_url: None,
+        color: None,
         boards: (0..boards)
             .map(|i| heron_lib::settings::BoardConfig {
                 id: format!("abc-b{i}"),
