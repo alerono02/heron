@@ -561,3 +561,7 @@
 .popover-foot { margin-top: auto; display: flex; gap: 8px; border-top: 1px solid var(--line2); padding-top: 8px; }
 .popover-foot button { flex: 1; font-size: 12px; padding: 6px 0; border-radius: 6px; border: 1px solid var(--line); color: var(--t2); }
 .popover-foot .primary { background: var(--t1); color: #101014; font-weight: 600; border: 0; }
+.epic-link { display: inline-flex; align-items: baseline; gap: 7px; color: var(--t2); text-align: left; flex-wrap: wrap; }
+.epic-link svg { color: var(--t4); align-self: center; }
+.epic-link:hover:not(:disabled) { color: var(--t1); }
+.epic-link:disabled { cursor: default; }

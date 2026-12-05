@@ -29,6 +29,15 @@ const LABELS: Record<string, string> = {
 
 import { fieldsToRows } from "./detail-helpers";
 
+const MONTHS = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+function formatDate(iso: string): string {
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return iso.slice(0, 10);
+  const day = Number(m[3]);
+  const month = MONTHS[Number(m[2]) - 1] ?? "";
+  return `${day} ${month}`;
+}
+
 const label = (k: string) => LABELS[k] ?? k.replace(/^customfield_\d+$/, "Поле Jira");
 
 export default function DetailPane({ taskId, baseUrl = "" }: { taskId: string | null; baseUrl?: string }) {
@@ -125,6 +134,12 @@ export default function DetailPane({ taskId, baseUrl = "" }: { taskId: string | 
 
         <div className="meta-line">
           <span>{row.is_mine ? "на мне" : "не на мне"}</span>
+          {row.updated && (
+            <>
+              <span className="mdot">·</span>
+              <span>обновлено {formatDate(row.updated)}</span>
+            </>
+          )}
           <span className="mdot">·</span>
           <span>
             {comments.length} {comments.length === 1 ? "комментарий" : "комментариев"}
@@ -192,8 +207,22 @@ export default function DetailPane({ taskId, baseUrl = "" }: { taskId: string | 
           {detail.epic_key && (
             <div className="epicrow">
               <span className="el">Эпик</span>
-              <span className="k mono">{detail.epic_key}</span>
-              <span className="epic-sum">{detail.epic_summary}</span>
+              <button
+                className="epic-link"
+                onClick={() =>
+                  baseUrl &&
+                  openUrl(`${baseUrl.replace(/\/$/, "")}/browse/${detail.epic_key}`).catch(() => {})
+                }
+                disabled={!baseUrl}
+                title={baseUrl ? "Открыть эпик в Jira" : "Адрес Jira не настроен"}
+              >
+                <span className="k mono">{detail.epic_key}</span>
+                <span className="epic-sum">{detail.epic_summary}</span>
+                <svg width="9" height="9" viewBox="0 0 11 11" fill="none" aria-hidden="true">
+                  <path d="M4 2H2.2A1.2 1.2 0 0 0 1 3.2v5.6A1.2 1.2 0 0 0 2.2 10h5.6A1.2 1.2 0 0 0 9 8.8V7" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" />
+                  <path d="M6.5 1H10v3.5M10 1 5.5 5.5" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
             </div>
           )}
           {detail.fields.length > 0 && (
