@@ -465,6 +465,12 @@ select:focus {
   justify-content: flex-end;
   height: 44px;
   padding: 0 12px;
+  flex: none;
+}
+.rail {
+  display: flex;
+  justify-content: center;
+  padding: 2px 0 6px;
 }
 .drag-fill {
   flex: 1;
@@ -575,8 +581,7 @@ select:focus {
   padding: 6px 0 12px;
 }
 .sidebar.is-collapsed .side-top {
-  justify-content: center;
-  padding: 0 0 6px;
+  padding: 0;
 }
 .pane-head.brand {
   display: flex;
