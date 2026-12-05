@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { type TaskRow, listTasks, syncNow } from "./api";
+import DetailPane from "./ui/DetailPane";
 import ListPane from "./ui/ListPane";
 import SettingsSheet from "./ui/SettingsSheet";
 import "./ui/styles/tokens.css";
@@ -70,7 +71,7 @@ export default function App() {
 
       <section className="pane">
         <div className="pane-head">Задача</div>
-        <div className="pane-body">{selected ?? "Выбери задачу слева"}</div>
+        <DetailPane taskId={selected} />
       </section>
 
       {settingsOpen && (

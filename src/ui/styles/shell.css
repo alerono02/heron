@@ -217,3 +217,144 @@ select:focus {
   text-transform: none;
   letter-spacing: 0;
 }
+.detail {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.detail-scroll {
+  overflow: auto;
+  padding: 20px 24px;
+}
+.crumb {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-size: 11.5px;
+  color: var(--t3);
+}
+.crumb .key,
+.key {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  color: var(--info);
+}
+.detail h1 {
+  font-size: 26px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  margin: 10px 0 12px;
+  max-width: 32ch;
+}
+.desc {
+  max-width: 62ch;
+  color: var(--t2);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+.desc p + p {
+  margin-top: 9px;
+}
+.epic {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line2);
+  font-size: 12.5px;
+  color: var(--t2);
+}
+.epic-label {
+  font-size: 10px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--t3);
+}
+.sections {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 34px;
+  margin-top: 18px;
+  align-items: start;
+}
+.sections-main {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+.block-head {
+  font-size: 10px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--t3);
+  margin-bottom: 9px;
+}
+.block {
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.link-row {
+  display: flex;
+  gap: 10px;
+  font-size: 12.5px;
+  padding: 3px 0;
+}
+.link-kind {
+  color: var(--t3);
+  width: 60px;
+  flex: none;
+}
+.mono {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 12px;
+  color: var(--t1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.event {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 10px;
+  font-size: 12.5px;
+  padding: 4px 0;
+}
+.who {
+  color: var(--t1);
+}
+.what {
+  color: var(--t2);
+  overflow-wrap: anywhere;
+}
+.fields {
+  border-left: 1px solid var(--line2);
+  padding-left: 20px;
+  min-width: 0;
+}
+.fields-cols {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+.fields-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.field {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 8px;
+  font-size: 11.5px;
+}
+.field-label {
+  color: var(--t3);
+}
+.field-value {
+  color: var(--t1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
