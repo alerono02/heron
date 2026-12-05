@@ -40,6 +40,10 @@ function formatDate(iso: string): string {
 
 const label = (k: string) => LABELS[k] ?? k.replace(/^customfield_\d+$/, "Поле Jira");
 
+/** Подпись из Jira (`names`) важнее встроенного словаря. */
+const labelOf = (id: string, name?: string) =>
+  name && name !== id ? name : label(id);
+
 export default function DetailPane({
   taskId,
   baseUrl = "",
@@ -241,9 +245,9 @@ export default function DetailPane({
               <div className="jf">
                 {[left, right].map((col, ci) => (
                   <div className="jf-col" key={ci}>
-                    {col.map(([k, v]) => (
+                    {col.map(([k, name, v]) => (
                       <div className="jf-row" key={k}>
-                        <span className="jf-l">{label(k)}</span>
+                        <span className="jf-l">{labelOf(k, name)}</span>
                         <span className="jf-v" title={v}>
                           {v}
                         </span>

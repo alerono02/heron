@@ -65,12 +65,15 @@ const demoDetail = (id: string): TaskDetail => ({
   epic_key: "ABC-100",
   epic_summary: "Биллинг: новый шлюз",
   fields: [
-    ["issuetype", "Ошибка"],
-    ["priority", "Medium"],
-    ["components", "payments, ui"],
-    ["labels", "i18n, plural"],
-    ["versions", "14.09"],
-    ["platform", "FE"],
+    ["issuetype", "Тип", "Ошибка"],
+    ["priority", "Приоритет", "Medium"],
+    ["components", "Компоненты", "payments, ui"],
+    ["labels", "Метки", "i18n, plural"],
+    ["versions", "Затронуты версии", "14.09"],
+    ["platform", "Platform", "FE"],
+    ["customfield_10016", "Story Points", "5"],
+    ["customfield_10020", "Sprint", "14.09, до 13 окт"],
+    ["customfield_10101", "Команда", "Payments"],
   ],
   events: [
     {
@@ -219,7 +222,7 @@ export interface TaskDetail {
   description: string;
   epic_key: string | null;
   epic_summary: string | null;
-  fields: [string, string][];
+  fields: [string, string, string][];
   events: { kind: string; from_value: string | null; to_value: string | null; author: string | null; at: string }[];
   links: { kind: string; reference: string; title: string | null }[];
 }

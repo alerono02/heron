@@ -15,6 +15,7 @@ fn issue(key: &str, status: &str, category: &str) -> JiraIssue {
         epic_key: None,
         epic_summary: None,
         fields: BTreeMap::new(),
+        field_names: BTreeMap::new(),
         comments: Vec::new(),
     }
 }
@@ -62,4 +63,24 @@ fn search_filters_by_key_and_title() {
         ..Default::default()
     };
     assert_eq!(s.list_tasks(filter).unwrap().len(), 1);
+}
+
+#[test]
+fn custom_fields_keep_jira_names_and_values() {
+    let s = Store::open_in_memory().unwrap();
+    let mut task = issue("ABC-7", "To Do", "todo");
+    task.fields.insert("customfield_10016".into(), "5".into());
+    task.fields.insert("customfield_10101".into(), "Payments".into());
+    task.field_names.insert("customfield_10016".into(), "Story Points".into());
+    task.field_names.insert("customfield_10101".into(), "Команда".into());
+    s.upsert_task("abc", &task, true).unwrap();
+
+    let detail = s.get_task("abc:ABC-7").unwrap().unwrap();
+    let got: Vec<(String, String, String)> = detail.fields;
+    assert!(got.contains(&(
+        "customfield_10016".into(),
+        "Story Points".into(),
+        "5".into()
+    )));
+    assert!(got.contains(&("customfield_10101".into(), "Команда".into(), "Payments".into())));
 }

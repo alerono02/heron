@@ -15,6 +15,7 @@ fn issue(key: &str, mine: bool) -> JiraIssue {
         epic_key: None,
         epic_summary: None,
         fields: BTreeMap::new(),
+        field_names: BTreeMap::new(),
         comments: Vec::new(),
     }
 }

@@ -47,23 +47,9 @@ pub fn sync_many(store: &Store, jobs: Vec<Job>) -> Vec<SyncReport> {
         .collect()
 }
 
-pub const ISSUE_FIELDS: &[&str] = &[
-    "summary",
-    "status",
-    "assignee",
-    "reporter",
-    "updated",
-    "description",
-    "comment",
-    "parent",
-    "priority",
-    "issuetype",
-    "labels",
-    "components",
-    "fixVersions",
-    "versions",
-    "customfield_10020",
-];
+/// `*all` — чтобы в карточку попадали все кастомные поля Jira, а не только
+/// захардкоженный список. Подписи приходят вместе с `expand=names`.
+pub const ISSUE_FIELDS: &[&str] = &["*all"];
 
 use crate::git::mr::{Mr, MrProvider};
 use crate::git::Refs;

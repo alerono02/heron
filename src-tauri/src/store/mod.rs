@@ -73,7 +73,8 @@ pub struct TaskDetail {
     pub description: String,
     pub epic_key: Option<String>,
     pub epic_summary: Option<String>,
-    pub fields: Vec<(String, String)>,
+    /// id поля, подпись, значение.
+    pub fields: Vec<(String, String, String)>,
     pub events: Vec<EventRow>,
     pub links: Vec<LinkRow>,
 }
@@ -103,7 +104,11 @@ impl Store {
 
     pub fn upsert_task(&self, project_id: &str, issue: &JiraIssue, is_mine: bool) -> Result<()> {
         let id = format!("{project_id}:{}", issue.key);
-        let fields_json = serde_json::to_string(&issue.fields).unwrap_or_else(|_| "{}".into());
+        let fields_json = serde_json::to_string(&serde_json::json!({
+            "f": issue.fields,
+            "n": issue.field_names,
+        }))
+        .unwrap_or_else(|_| "{\"f\":{},\"n\":{}}".into());
         self.conn.execute(
             "INSERT INTO task (id, project_id, jira_key, summary, status, status_category,
                                description, assignee, reporter, updated_at, epic_key, epic_summary,
@@ -286,7 +291,7 @@ impl Store {
             params![task_id],
             |r| r.get(0),
         )?;
-        let fields: BTreeMap<String, String> = serde_json::from_str(&fields_json).unwrap_or_default();
+        let (fields, names) = parse_fields_json(&fields_json);
 
         let mut ev = self.conn.prepare(
             "SELECT kind, from_value, to_value, author, at FROM event WHERE task_id = ?1 ORDER BY at",
@@ -322,7 +327,13 @@ impl Store {
             description,
             epic_key,
             epic_summary,
-            fields: fields.into_iter().collect(),
+            fields: fields
+                .into_iter()
+                .map(|(id, value)| {
+                    let name = names.get(&id).cloned().unwrap_or_else(|| id.clone());
+                    (id, name, value)
+                })
+                .collect(),
             events,
             links,
         }))
@@ -438,5 +449,31 @@ impl Store {
         self.conn
             .execute("DELETE FROM draft WHERE task_id = ?1", params![task_id])?;
         Ok(())
+    }
+}
+
+/// Поля из `fields_json`. Новый формат — `{"f": {id: value}, "n": {id: name}}`;
+/// у записей до этой версии был просто `{id: value}`, их тоже читаем.
+fn parse_fields_json(raw: &str) -> (BTreeMap<String, String>, BTreeMap<String, String>) {
+    let v: serde_json::Value = match serde_json::from_str(raw) {
+        Ok(v) => v,
+        Err(_) => return (BTreeMap::new(), BTreeMap::new()),
+    };
+    let as_strings = |o: &serde_json::Map<String, serde_json::Value>| {
+        o.iter()
+            .filter_map(|(k, x)| x.as_str().map(|s| (k.clone(), s.to_string())))
+            .collect::<BTreeMap<_, _>>()
+    };
+    if let Some(f) = v.get("f").and_then(|x| x.as_object()) {
+        let names = v
+            .get("n")
+            .and_then(|x| x.as_object())
+            .map(as_strings)
+            .unwrap_or_default();
+        return (as_strings(f), names);
+    }
+    match v.as_object() {
+        Some(o) => (as_strings(o), BTreeMap::new()),
+        None => (BTreeMap::new(), BTreeMap::new()),
     }
 }

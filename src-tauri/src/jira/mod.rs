@@ -46,6 +46,8 @@ pub struct JiraIssue {
     pub epic_key: Option<String>,
     pub epic_summary: Option<String>,
     pub fields: BTreeMap<String, String>,
+    /// Человеческие названия полей из `names` Jira: id → «Story Points».
+    pub field_names: BTreeMap<String, String>,
     pub comments: Vec<Comment>,
 }
 
@@ -124,7 +126,7 @@ impl JiraClient {
         let flds = fields.join(",");
         loop {
             let path = format!(
-                "search?jql={}&fields={}&startAt={start_at}&maxResults={page}",
+                "search?jql={}&fields={}&expand=names&startAt={start_at}&maxResults={page}",
                 urlencode(jql),
                 urlencode(&flds)
             );
@@ -133,8 +135,9 @@ impl JiraClient {
                 .get("issues")
                 .and_then(|i| i.as_array())
                 .ok_or_else(|| JiraError::Parse("в ответе нет issues".into()))?;
+            let names = names_map(&v);
             for raw in issues {
-                out.push(parse_issue_value(raw, self.api_version())?);
+                out.push(parse_issue_value(raw, self.api_version(), &names)?);
             }
             let total = v.get("total").and_then(|t| t.as_u64()).unwrap_or(0) as usize;
             start_at += issues.len();
@@ -147,9 +150,10 @@ impl JiraClient {
 
     pub async fn issue(&self, key: &str) -> Result<JiraIssue> {
         let v = self
-            .get_json(&format!("issue/{key}?expand=renderedFields"))
+            .get_json(&format!("issue/{key}?fields=*all&expand=names,renderedFields"))
             .await?;
-        parse_issue_value(&v, self.api_version())
+        let names = names_map(&v);
+        parse_issue_value(&v, self.api_version(), &names)
     }
 
     pub async fn post_json(&self, path: &str, payload: serde_json::Value) -> Result<Value> {
@@ -240,10 +244,27 @@ impl JiraClient {
 
 pub fn parse_issue(json: &str, api_version: u8) -> Result<JiraIssue> {
     let v: Value = serde_json::from_str(json).map_err(|e| JiraError::Parse(e.to_string()))?;
-    parse_issue_value(&v, api_version)
+    let names = names_map(&v);
+    parse_issue_value(&v, api_version, &names)
 }
 
-pub fn parse_issue_value(v: &Value, api_version: u8) -> Result<JiraIssue> {
+/// Jira отдаёт `names` при `expand=names`: id поля → подпись.
+pub fn names_map(v: &Value) -> BTreeMap<String, String> {
+    v.get("names")
+        .and_then(|n| n.as_object())
+        .map(|o| {
+            o.iter()
+                .filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string())))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+pub fn parse_issue_value(
+    v: &Value,
+    _api_version: u8,
+    names: &BTreeMap<String, String>,
+) -> Result<JiraIssue> {
     let key = v
         .get("key")
         .and_then(|k| k.as_str())
@@ -329,6 +350,13 @@ pub fn parse_issue_value(v: &Value, api_version: u8) -> Result<JiraIssue> {
                 k.as_str(),
                 "summary" | "status" | "description" | "comment" | "parent" | "updated"
                     | "assignee" | "reporter"
+                    // служебный шум, который Jira отдаёт в *all
+                    | "statuscategorychangedate" | "lastViewed" | "progress"
+                    | "aggregateprogress" | "workratio" | "votes" | "watches"
+                    | "issuelinks" | "subtasks" | "attachment" | "worklog"
+                    | "timetracking" | "timeestimate" | "timespent"
+                    | "aggregatetimeestimate" | "aggregatetimespent"
+                    | "aggregatetimeoriginalestimate"
             ) {
                 continue;
             }
@@ -337,6 +365,11 @@ pub fn parse_issue_value(v: &Value, api_version: u8) -> Result<JiraIssue> {
             }
         }
     }
+
+    let field_names: BTreeMap<String, String> = fields
+        .keys()
+        .filter_map(|id| names.get(id).map(|n| (id.clone(), n.clone())))
+        .collect();
 
     Ok(JiraIssue {
         key,
@@ -358,6 +391,7 @@ pub fn parse_issue_value(v: &Value, api_version: u8) -> Result<JiraIssue> {
         epic_key,
         epic_summary,
         fields,
+        field_names,
         comments,
     })
 }
