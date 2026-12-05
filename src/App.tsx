@@ -176,8 +176,9 @@ export default function App() {
                   <span>{id}</span>
                   <span className="count">{count}</span>
                 </button>
-                {project === id &&
-                  boards.map((b) => (
+                {boards
+                  .filter((b) => b.id.startsWith(`${id}-`))
+                  .map((b) => (
                     <button
                       key={b.id}
                       className={`nav-item sub ${board === b.id ? "on" : ""}`}
