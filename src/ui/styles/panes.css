@@ -791,3 +791,15 @@
 .epic-link:hover:not(:disabled) { color: var(--t1); }
 .epic-link:disabled { cursor: default; }
 .nav-item.sub .board-dot { width: 6px; height: 6px; border-radius: 2px; flex: none; }
+.mrh-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.mrh-text .p {
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--t4);
+}

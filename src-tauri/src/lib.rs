@@ -36,6 +36,7 @@ pub fn run() {
             commands::tasks_list,
             commands::task_get,
             commands::digest_get,
+            commands::boards_discover,
             commands::boards_get,
             commands::tasks_review,
             commands::open_main_window,

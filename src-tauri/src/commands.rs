@@ -1,4 +1,4 @@
-use crate::jira::JiraClient;
+use crate::jira::{BoardRef, JiraClient};
 use crate::store::{Store, TaskDetail, TaskFilter, TaskRow};
 use crate::sync::{sync_many, Job, SyncReport, ISSUE_FIELDS};
 use std::path::PathBuf;
@@ -69,12 +69,33 @@ fn open_store() -> Result<Store, String> {
     Store::open(&db_path()).map_err(err)
 }
 
+/// Палитра для автоподбора цвета досок — та же, что в интерфейсе.
+const BOARD_COLORS: [&str; 7] = [
+    "#6fc2bd", "#7c9cff", "#c39bf0", "#e08cb0", "#6fd39a", "#8fa3b8", "#b8b8c4",
+];
+
+fn slug(raw: &str) -> String {
+    let mut out = String::new();
+    let mut dash = false;
+    for ch in raw.chars().flat_map(char::to_lowercase) {
+        if ch.is_alphanumeric() {
+            out.push(ch);
+            dash = false;
+        } else if !dash && !out.is_empty() {
+            out.push('-');
+            dash = true;
+        }
+    }
+    out.trim_matches('-').to_string()
+}
+
 #[tauri::command]
 pub async fn sync_now() -> Result<Vec<SyncReport>, String> {
-    let settings = Settings::load().map_err(err)?;
+    let mut settings = Settings::load().map_err(err)?;
+    let mut boards_changed = false;
     let mut jobs = Vec::new();
     let mut board_map: Vec<(String, Vec<(String, String)>)> = Vec::new();
-    for project in &settings.projects {
+    for project in &mut settings.projects {
         let token = match secrets::load_token(&project.id) {
             Ok(t) => t,
             Err(e) => {
@@ -87,6 +108,26 @@ pub async fn sync_now() -> Result<Vec<SyncReport>, String> {
             }
         };
         let client = JiraClient::new(project, token);
+        // Доски не настроены руками — забираем их из Jira один раз и сохраняем,
+        // иначе все задачи висят в одной синтетической доске.
+        if project.boards.is_empty() {
+            if let Ok(found) = client.boards(&project.id).await {
+                if !found.is_empty() {
+                    project.boards = found
+                        .into_iter()
+                        .enumerate()
+                        .map(|(k, b)| crate::settings::BoardConfig {
+                            id: format!("{}-{}", project.id, slug(&b.name)),
+                            name: b.name,
+                            jql: b.jql,
+                            color: Some(BOARD_COLORS[k % BOARD_COLORS.len()].to_string()),
+                            jira_board_id: Some(b.id),
+                        })
+                        .collect();
+                    boards_changed = true;
+                }
+            }
+        }
         let me = client.myself().await.unwrap_or_default();
         let result = client
             .search(&project.jql, ISSUE_FIELDS)
@@ -94,6 +135,14 @@ pub async fn sync_now() -> Result<Vec<SyncReport>, String> {
             .map_err(|e| e.to_string());
         let mut per_board: Vec<(String, String)> = Vec::new();
         for board in crate::settings::effective_boards(project) {
+            if let Some(jira_id) = board.jira_board_id {
+                if let Ok(keys) = client.board_keys(jira_id).await {
+                    for key in keys {
+                        per_board.push((board.id.clone(), key));
+                    }
+                    continue;
+                }
+            }
             if let Ok(issues) = client.search(&board.jql, &["summary"]).await {
                 for issue in issues {
                     per_board.push((board.id.clone(), issue.key));
@@ -106,6 +155,9 @@ pub async fn sync_now() -> Result<Vec<SyncReport>, String> {
             me,
             result,
         });
+    }
+    if boards_changed {
+        let _ = settings.save();
     }
     let reports = {
         let store = open_store()?;
@@ -260,6 +312,19 @@ pub fn boards_get(project_id: String, mine_only: bool) -> Result<Vec<BoardInfo>,
             color: b.color,
         })
         .collect())
+}
+
+#[tauri::command]
+pub async fn boards_discover(project_id: String) -> Result<Vec<BoardRef>, String> {
+    let settings = Settings::load().map_err(err)?;
+    let project = settings
+        .projects
+        .iter()
+        .find(|p| p.id == project_id)
+        .ok_or_else(|| format!("Проект [{project_id}] не найден"))?;
+    let token = crate::secrets::load_token(&project.id).map_err(|e| e.to_string())?;
+    let client = JiraClient::new(project, token);
+    client.boards(&project.id).await.map_err(err)
 }
 
 #[tauri::command]

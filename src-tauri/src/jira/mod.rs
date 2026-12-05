@@ -156,6 +156,105 @@ impl JiraClient {
         parse_issue_value(&v, self.api_version(), &names)
     }
 
+    /// Agile API живёт отдельно от `/rest/api/{version}`.
+    async fn agile_json(&self, path: &str) -> Result<Value> {
+        let url = format!("{}/rest/agile/1.0/{path}", self.base_url);
+        let resp = self
+            .http
+            .get(&url)
+            .header("Authorization", &self.auth)
+            .header("Accept", "application/json")
+            .send()
+            .await
+            .map_err(|e| JiraError::Network(e.to_string()))?;
+        let status = resp.status();
+        let text = resp.text().await.unwrap_or_default();
+        if !status.is_success() {
+            return Err(http_error(status.as_u16(), &text, self.mode));
+        }
+        serde_json::from_str(&text).map_err(|e| JiraError::Parse(e.to_string()))
+    }
+
+    /// Доски Jira Software проекта. Фильтр доски (JQL) берём, если он доступен:
+    /// он нужен только для показа в настройках.
+    pub async fn boards(&self, project_key: &str) -> Result<Vec<BoardRef>> {
+        let mut out = Vec::new();
+        let mut start_at = 0usize;
+        loop {
+            let v = self
+                .agile_json(&format!(
+                    "board?projectKeyOrId={project_key}&startAt={start_at}&maxResults=50"
+                ))
+                .await?;
+            let values = v
+                .get("values")
+                .and_then(|x| x.as_array())
+                .cloned()
+                .unwrap_or_default();
+            for b in &values {
+                let Some(id) = b.get("id").and_then(|x| x.as_i64()) else {
+                    continue;
+                };
+                let name = b
+                    .get("name")
+                    .and_then(|x| x.as_str())
+                    .unwrap_or_default()
+                    .to_string();
+                let jql = self.board_jql(id).await.unwrap_or_default();
+                out.push(BoardRef { id, name, jql });
+            }
+            start_at += values.len();
+            let last = v.get("isLast").and_then(|x| x.as_bool()).unwrap_or(true);
+            if last || values.is_empty() {
+                break;
+            }
+        }
+        Ok(out)
+    }
+
+    /// JQL доски: configuration → filter id → фильтр.
+    async fn board_jql(&self, board_id: i64) -> Option<String> {
+        let cfg = self
+            .agile_json(&format!("board/{board_id}/configuration"))
+            .await
+            .ok()?;
+        let filter_id = cfg.get("filter")?.get("id")?.as_str()?.to_string();
+        let filter = self.get_json(&format!("filter/{filter_id}")).await.ok()?;
+        filter
+            .get("jql")
+            .and_then(|x| x.as_str())
+            .map(|s| s.to_string())
+    }
+
+    /// Все ключи задач на доске, с постраничным обходом.
+    pub async fn board_keys(&self, board_id: i64) -> Result<Vec<String>> {
+        let mut out = Vec::new();
+        let mut start_at = 0usize;
+        loop {
+            let v = self
+                .agile_json(&format!(
+                    "board/{board_id}/issue?fields=key&startAt={start_at}&maxResults=100"
+                ))
+                .await?;
+            let issues = v
+                .get("issues")
+                .and_then(|x| x.as_array())
+                .cloned()
+                .unwrap_or_default();
+            for issue in &issues {
+                if let Some(key) = issue.get("key").and_then(|x| x.as_str()) {
+                    out.push(key.to_string());
+                }
+            }
+            start_at += issues.len();
+            let total = v.get("total").and_then(|x| x.as_u64()).unwrap_or(0) as usize;
+            if issues.is_empty() || start_at >= total {
+                break;
+            }
+        }
+        Ok(out)
+    }
+
     pub async fn post_json(&self, path: &str, payload: serde_json::Value) -> Result<Value> {
         let url = format!("{}/{api}/{path}", self.base_url, api = self.api);
         let resp = self
@@ -240,6 +339,13 @@ impl JiraClient {
             })
             .collect())
     }
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct BoardRef {
+    pub id: i64,
+    pub name: String,
+    pub jql: String,
 }
 
 pub fn parse_issue(json: &str, api_version: u8) -> Result<JiraIssue> {

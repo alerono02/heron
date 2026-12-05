@@ -47,6 +47,8 @@ pub struct TaskRow {
     /// Активность за 7 дней, от старого к сегодняшнему: 1 — был коммит,
     /// комментарий или смена статуса.
     pub activity: Vec<u8>,
+    /// Доски Jira, на которых лежит задача.
+    pub boards: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
@@ -161,7 +163,8 @@ impl Store {
                     t.updated_at, t.is_mine,
                     (SELECT COUNT(*) FROM link l WHERE l.task_id = t.id AND l.kind = 'branch'),
                     (SELECT l.reference FROM link l WHERE l.task_id = t.id AND l.kind = 'mr' LIMIT 1),
-                    (SELECT l.reference FROM link l WHERE l.task_id = t.id AND l.kind = 'branch' LIMIT 1)
+                    (SELECT l.reference FROM link l WHERE l.task_id = t.id AND l.kind = 'branch' LIMIT 1),
+                    (SELECT group_concat(tb.board_id) FROM task_board tb WHERE tb.task_id = t.id)
              FROM task t WHERE 1=1",
         );
         let mut args: Vec<rusqlite::types::Value> = Vec::new();
@@ -213,6 +216,7 @@ impl Store {
                     mr_target,
                     branch: r.get(10)?,
                     activity: Vec::new(),
+                    boards: split_boards(r.get::<_, Option<String>>(11)?),
                 })
             })?
             .collect::<std::result::Result<Vec<_>, _>>()?;
@@ -270,6 +274,7 @@ impl Store {
                         mr_target: None,
                         branch: None,
                         activity: Vec::new(),
+                        boards: Vec::new(),
                     })
                 },
             )
@@ -360,7 +365,8 @@ impl Store {
                     t.updated_at, t.is_mine,
                     (SELECT COUNT(*) FROM link l WHERE l.task_id = t.id AND l.kind = 'branch'),
                     (SELECT l.reference FROM link l WHERE l.task_id = t.id AND l.kind = 'mr' LIMIT 1),
-                    (SELECT l.reference FROM link l WHERE l.task_id = t.id AND l.kind = 'branch' LIMIT 1)
+                    (SELECT l.reference FROM link l WHERE l.task_id = t.id AND l.kind = 'branch' LIMIT 1),
+                    (SELECT group_concat(tb.board_id) FROM task_board tb WHERE tb.task_id = t.id)
              FROM task t
              WHERE t.is_mine = 0
                AND EXISTS (SELECT 1 FROM link l WHERE l.task_id = t.id AND l.kind = 'mr')
@@ -390,6 +396,7 @@ impl Store {
                     mr_target,
                     branch: r.get(10)?,
                     activity: Vec::new(),
+                    boards: split_boards(r.get::<_, Option<String>>(11)?),
                 })
             })?
             .collect::<std::result::Result<Vec<_>, _>>()?;
@@ -476,4 +483,15 @@ fn parse_fields_json(raw: &str) -> (BTreeMap<String, String>, BTreeMap<String, S
         Some(o) => (as_strings(o), BTreeMap::new()),
         None => (BTreeMap::new(), BTreeMap::new()),
     }
+}
+
+fn split_boards(raw: Option<String>) -> Vec<String> {
+    raw.map(|s| {
+        s.split(',')
+            .map(str::trim)
+            .filter(|x| !x.is_empty())
+            .map(str::to_string)
+            .collect()
+    })
+    .unwrap_or_default()
 }

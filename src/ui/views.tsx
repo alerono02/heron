@@ -1,4 +1,4 @@
-import type { TaskRow } from "../api";
+import type { BoardInfo, TaskRow } from "../api";
 import { projectColor } from "./ListPane";
 
 type Projects = { id: string; color?: string | null }[];
@@ -123,17 +123,48 @@ export function MatrixView({
   selected,
   onSelect,
   projects = [],
+  boards = [],
 }: {
   rows: TaskRow[];
   selected: string | null;
   onSelect: (id: string) => void;
   projects?: Projects;
+  boards?: BoardInfo[];
 }) {
-  const boards = [...new Set(rows.map((r) => `${r.project_id}`))].map((id) => ({ id, name: id }));
-  const byProject = boards.map((b) => {
-    const cells = groupByStatus(rows.filter((r) => r.project_id === b.id));
-    return { board: b.name, cells, total: rows.filter((r) => r.project_id === b.id).length };
-  });
+  const projectOf = (boardId: string) =>
+    projects.find((p) => boardId === p.id || boardId.startsWith(`${p.id}-`))?.id ??
+    boardId.split("-")[0];
+
+  // Строки матрицы — доски, как в прототипе. Задачи без доски не теряем.
+  const lines = boards.length
+    ? boards.map((b) => ({
+        id: b.id,
+        name: b.name,
+        project: projectOf(b.id),
+        cells: groupByStatus(rows.filter((r) => r.boards?.includes(b.id))),
+      }))
+    : [];
+  const orphans = rows.filter((r) => !(r.boards?.length ?? 0));
+  if (orphans.length) {
+    lines.push({
+      id: "__none",
+      name: "Без доски",
+      project: orphans[0].project_id,
+      cells: groupByStatus(orphans),
+    });
+  }
+  // если доски ещё не подтянуты, показываем проекты, а не пустую матрицу
+  if (!lines.length) {
+    for (const [project, items] of Object.entries(
+      rows.reduce<Record<string, TaskRow[]>>((acc, r) => {
+        (acc[r.project_id] ??= []).push(r);
+        return acc;
+      }, {}),
+    )) {
+      lines.push({ id: project, name: project, project, cells: groupByStatus(items) });
+    }
+  }
+  const byProject = lines;
   const totals = {
     todo: byProject.reduce((n, r) => n + r.cells.todo.length, 0),
     progress: byProject.reduce((n, r) => n + r.cells.progress.length, 0),
@@ -141,7 +172,7 @@ export function MatrixView({
   };
   return (
     <div className="mtable">
-      <div className="mh">Проект</div>
+      <div className="mh">Доска</div>
       {STATUSES.map((s) => (
         <div className="mh" key={s.key}>
           <span>{s.name}</span>
@@ -149,11 +180,16 @@ export function MatrixView({
         </div>
       ))}
       {byProject.map((r) => (
-        <div className="mrow" key={r.board}>
+        <div className="mrow" key={r.id}>
           <div className="mrh">
-            <span className="dot" style={{ background: projectColor(r.board, projects) }} />
-            <span className="mrh-name">{r.board}</span>
-            <span className="count">{r.total}</span>
+            <span className="dot" style={{ background: projectColor(r.project, projects) }} />
+            <span className="mrh-text">
+              <span className="p">{r.project}</span>
+              <span className="mrh-name">{r.name}</span>
+            </span>
+            <span className="count">
+              {r.cells.todo.length + r.cells.progress.length + r.cells.done.length}
+            </span>
           </div>
           {STATUSES.map((s) => (
             <div className={`mcell${r.cells[s.key].length ? "" : " empty"}`} key={s.key}>

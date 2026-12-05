@@ -84,3 +84,19 @@ fn custom_fields_keep_jira_names_and_values() {
     )));
     assert!(got.contains(&("customfield_10101".into(), "Команда".into(), "Payments".into())));
 }
+
+#[test]
+fn tasks_remember_their_boards() {
+    let s = Store::open_in_memory().unwrap();
+    s.upsert_task("plavno", &issue("PLAVNO-1", "To Do", "todo"), true).unwrap();
+    s.upsert_task("plavno", &issue("PLAVNO-2", "To Do", "todo"), true).unwrap();
+    s.set_task_boards("plavno:PLAVNO-1", &["plavno-ph".into(), "plavno-oil".into()])
+        .unwrap();
+    let rows = s.list_tasks(TaskFilter::default()).unwrap();
+    let one = rows.iter().find(|r| r.key == "PLAVNO-1").unwrap();
+    let two = rows.iter().find(|r| r.key == "PLAVNO-2").unwrap();
+    let mut got = one.boards.clone();
+    got.sort();
+    assert_eq!(got, vec!["plavno-oil".to_string(), "plavno-ph".to_string()]);
+    assert!(two.boards.is_empty());
+}

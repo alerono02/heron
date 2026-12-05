@@ -115,6 +115,7 @@ const demoActivity = [
 demoRows.forEach((r, i) => {
   r.activity = demoActivity[i] ?? [0, 0, 0, 0, 0, 0, 0];
   r.branch = r.has_branch ? `feature/${r.key.toLowerCase()}` : null;
+  r.boards = r.project_id === "ABC" ? ["ABC-s42"] : ["PLAVNO-qr"];
 });
 
 export type AuthMode = "cloud" | "dc";
@@ -132,7 +133,13 @@ export interface ProjectConfig {
   email: string | null;
   jql: string;
   repos: RepoConfig[];
-  boards: { id: string; name: string; jql: string; color?: string | null }[];
+  boards: {
+    id: string;
+    name: string;
+    jql: string;
+    color?: string | null;
+    jira_board_id?: number | null;
+  }[];
   mr_base_url?: string | null;
   color?: string | null;
 }
@@ -208,6 +215,7 @@ export interface TaskRow {
   is_mine: boolean;
   branch?: string | null;
   activity?: number[];
+  boards?: string[];
 }
 
 export interface SyncReport {
@@ -276,6 +284,21 @@ export const getDigest = (mineOnly: boolean) =>
       ])
     : invoke<DigestItem[]>("digest_get", { mineOnly });
 
+export interface DiscoveredBoard {
+  id: number;
+  name: string;
+  jql: string;
+}
+
+export const boardsDiscover = (projectId: string) =>
+  DEMO
+    ? Promise.resolve<DiscoveredBoard[]>([
+        { id: 42, name: "QR Меню", jql: "project = PLAVNO AND board = 42" },
+        { id: 43, name: "PH", jql: "project = PLAVNO AND board = 43" },
+        { id: 44, name: "OIL", jql: "project = PLAVNO AND board = 44" },
+      ])
+    : invoke<DiscoveredBoard[]>("boards_discover", { projectId });
+
 export interface BoardInfo {
   id: string;
   name: string;
@@ -289,7 +312,7 @@ export const boardsGet = (projectId: string, mineOnly: boolean) =>
         (demoSettings.projects.find((p) => p.id === projectId)?.boards ?? []).map((b) => ({
           id: b.id,
           name: b.name,
-          count: 0,
+          count: demoRows.filter((r) => r.boards?.includes(b.id)).length,
           color: b.color ?? null,
         })),
       )

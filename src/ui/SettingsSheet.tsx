@@ -3,6 +3,7 @@ import {
   type AuthMode,
   type ProjectConfig,
   type Settings,
+  boardsDiscover,
   clearToken,
   getSettings,
   saveSettings,
@@ -142,6 +143,42 @@ export default function SettingsSheet({
     }
   };
 
+  const discover = async (i: number, p: ProjectConfig) => {
+    if (!p.id) {
+      onToast?.("Сначала задай ID проекта");
+      return;
+    }
+    setCheck((c) => ({ ...c, [p.id]: "Ищу доски…" }));
+    try {
+      await saveSettings(settings);
+      const found = await boardsDiscover(p.id);
+      const slug = (s: string) =>
+        s
+          .toLowerCase()
+          .replace(/[^a-zа-я0-9]+/gi, "-")
+          .replace(/^-|-$/g, "");
+      const next = found.map((b, k) => {
+        const id = `${p.id}-${slug(b.name) || b.id}`;
+        const prev = p.boards.find((x) => x.jira_board_id === b.id || x.id === id);
+        return {
+          id: prev?.id ?? id,
+          name: b.name,
+          jql: b.jql || prev?.jql || p.jql,
+          color: prev?.color ?? COLORS[(p.boards.length + k) % COLORS.length],
+          jira_board_id: b.id,
+        };
+      });
+      update(i, { boards: next });
+      setCheck((c) => ({ ...c, [p.id]: "" }));
+      onToast?.(
+        next.length ? `Доски: ${next.map((b) => b.name).join(" · ")}` : "В Jira не нашлось досок",
+      );
+    } catch (e) {
+      setCheck((c) => ({ ...c, [p.id]: String(e) }));
+      onToast?.(String(e));
+    }
+  };
+
   const verify = async (p: ProjectConfig) => {
     setCheck((c) => ({ ...c, [p.id]: "Проверяю…" }));
     try {
@@ -246,6 +283,9 @@ export default function SettingsSheet({
                       </button>
                       <button className="btn" onClick={() => verify(p)}>
                         Проверить подключение
+                      </button>
+                      <button className="btn" onClick={() => discover(i, p)}>
+                        Подтянуть доски
                       </button>
                     </div>
 

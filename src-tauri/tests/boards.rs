@@ -20,6 +20,7 @@ fn project(boards: usize) -> ProjectConfig {
                 name: format!("Доска {i}"),
                 jql: format!("project = ABC AND sprint = {i}"),
                 color: None,
+                jira_board_id: Some(i as i64),
             })
             .collect(),
     }

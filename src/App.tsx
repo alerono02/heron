@@ -263,7 +263,13 @@ export default function App() {
             <BoardView rows={rows} selected={selected} onSelect={setSelected} projects={projectList} />
           )}
           {mode === "matrix" && (
-            <MatrixView rows={rows} selected={selected} onSelect={setSelected} projects={projectList} />
+            <MatrixView
+              rows={rows}
+              selected={selected}
+              onSelect={setSelected}
+              projects={projectList}
+              boards={boards}
+            />
           )}
         </div>
       </section>

@@ -27,6 +27,10 @@ pub struct BoardConfig {
     pub jql: String,
     #[serde(default)]
     pub color: Option<String>,
+    /// id доски в Jira Agile — по нему состав берётся из самой доски,
+    /// а не из JQL.
+    #[serde(default)]
+    pub jira_board_id: Option<i64>,
 }
 
 /// Доски проекта. Проект без настроенных досок живёт в одной синтетической —
@@ -38,6 +42,7 @@ pub fn effective_boards(project: &ProjectConfig) -> Vec<BoardConfig> {
             name: "Всё".to_string(),
             jql: project.jql.clone(),
             color: None,
+            jira_board_id: None,
         }];
     }
     project.boards.clone()
