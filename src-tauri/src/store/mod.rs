@@ -286,6 +286,19 @@ impl Store {
         }))
     }
 
+    pub fn replace_links(&self, task_id: &str, links: &[LinkRow]) -> Result<()> {
+        self.conn
+            .execute("DELETE FROM link WHERE task_id = ?1", params![task_id])?;
+        for l in links {
+            self.conn.execute(
+                "INSERT OR REPLACE INTO link (task_id, kind, reference, title, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, datetime('now'))",
+                params![task_id, l.kind, l.reference, l.title],
+            )?;
+        }
+        Ok(())
+    }
+
     pub fn save_draft(&self, task_id: &str, text: &str) -> Result<()> {
         self.conn.execute(
             "INSERT INTO draft (task_id, text, updated_at) VALUES (?1, ?2, datetime('now'))

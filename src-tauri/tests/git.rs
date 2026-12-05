@@ -1,0 +1,46 @@
+use heron_lib::git::find_refs;
+use std::path::PathBuf;
+use std::process::Command;
+
+fn temp_repo(name: &str, branches: &[(&str, &str)]) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("heron-git-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let run = |args: &[&str]| {
+        let out = Command::new("/usr/bin/git")
+            .args(["-C", dir.to_str().unwrap()])
+            .args(["-c", "user.email=t@t", "-c", "user.name=t"])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "git {:?}: {}", args, String::from_utf8_lossy(&out.stderr));
+    };
+    run(&["init", "-q", "-b", "main"]);
+    std::fs::write(dir.join("README"), "x").unwrap();
+    run(&["add", "."]);
+    run(&["commit", "-qm", "chore: init"]);
+    for (branch, msg) in branches {
+        run(&["checkout", "-q", "-b", branch]);
+        std::fs::write(dir.join("f.txt"), msg).unwrap();
+        run(&["add", "."]);
+        run(&["commit", "-qm", msg]);
+        run(&["checkout", "-q", "main"]);
+    }
+    dir
+}
+
+#[test]
+fn finds_branch_and_commits_by_key() {
+    let repo = temp_repo("branch", &[("feature/ABC-412-retries", "fix: retry ABC-412")]);
+    let refs = find_refs(&repo, "ABC-412").unwrap();
+    assert_eq!(refs.branches, vec!["feature/ABC-412-retries"]);
+    assert_eq!(refs.commits.len(), 1);
+    assert!(refs.commits[0].msg.contains("ABC-412"));
+}
+
+#[test]
+fn task_without_branch_returns_empty() {
+    let repo = temp_repo("empty", &[]);
+    let refs = find_refs(&repo, "ABC-999").unwrap();
+    assert!(refs.branches.is_empty() && refs.commits.is_empty());
+}

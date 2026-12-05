@@ -64,3 +64,81 @@ pub const ISSUE_FIELDS: &[&str] = &[
     "versions",
     "customfield_10020",
 ];
+
+use crate::git::mr::{Mr, MrProvider};
+use crate::git::Refs;
+use crate::store::LinkRow;
+
+/// Пишет связи задачи с кодом в store. Полностью заменяет предыдущий набор:
+/// ветки и коммиты, затем MR, если он нашёлся.
+pub fn sync_links(
+    store: &Store,
+    project_id: &str,
+    key: &str,
+    refs: &Refs,
+    mr: Option<&Mr>,
+) -> crate::store::Result<()> {
+    let task_id = format!("{project_id}:{key}");
+    let mut links: Vec<LinkRow> = Vec::new();
+    for branch in &refs.branches {
+        links.push(LinkRow {
+            kind: "branch".into(),
+            reference: branch.clone(),
+            title: None,
+        });
+    }
+    for commit in &refs.commits {
+        links.push(LinkRow {
+            kind: "commit".into(),
+            reference: commit.sha.clone(),
+            title: Some(commit.msg.clone()),
+        });
+    }
+    if let Some(mr) = mr {
+        links.push(LinkRow {
+            kind: "mr".into(),
+            reference: format!("{} {}", mr.num, mr.target),
+            title: Some(mr.state.clone()),
+        });
+    }
+    store.replace_links(&task_id, &links)
+}
+
+pub struct Collected {
+    pub key: String,
+    pub refs: Refs,
+    pub mr: Option<Mr>,
+}
+
+/// Ходит в git и GitLab, ничего не пишет в базу: store не Send, его нельзя
+/// держать через await в tauri-команде.
+pub async fn collect_for_repos(
+    keys: &[String],
+    repos: &[crate::settings::RepoConfig],
+    provider: Option<&MrProvider>,
+) -> Vec<Collected> {
+    let mut out = Vec::new();
+    for repo in repos {
+        for key in keys {
+            let Ok(refs) = crate::git::find_refs(&repo.path, key) else {
+                continue;
+            };
+            let mut mr: Option<Mr> = None;
+            if let (Some(provider), Some(branch)) = (provider, refs.branches.first()) {
+                if let Some(remote) = crate::git::remote_url(&repo.path) {
+                    mr = crate::git::mr::detect_mr(provider, &remote, branch, &repo.integration_branch)
+                        .await
+                        .unwrap_or(None);
+                }
+            }
+            out.push(Collected { key: key.clone(), refs, mr });
+        }
+    }
+    out
+}
+
+pub fn apply_links(store: &Store, project_id: &str, collected: &[Collected]) {
+    for item in collected {
+        let _ = sync_links(store, project_id, &item.key, &item.refs, item.mr.as_ref());
+    }
+}

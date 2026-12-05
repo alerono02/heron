@@ -97,8 +97,39 @@ pub async fn sync_now() -> Result<Vec<SyncReport>, String> {
             result,
         });
     }
-    let store = open_store()?;
-    Ok(sync_many(&store, jobs))
+    let reports = {
+        let store = open_store()?;
+        sync_many(&store, jobs)
+    };
+
+    // связи с кодом: сначала сеть и git без базы, потом запись
+    for project in &settings.projects {
+        if project.repos.is_empty() {
+            continue;
+        }
+        let keys: Vec<String> = open_store()?
+            .list_tasks(TaskFilter {
+                project: Some(project.id.clone()),
+                ..Default::default()
+            })
+            .unwrap_or_default()
+            .into_iter()
+            .map(|r| r.key)
+            .collect();
+        let provider = match (&project.mr_base_url, secrets::load_gitlab_token(&project.id)) {
+            (Some(base), Some(token)) => Some(crate::git::mr::MrProvider::GitLab {
+                base_url: base.clone(),
+                token,
+            }),
+            _ => None,
+        };
+        let collected =
+            crate::sync::collect_for_repos(&keys, &project.repos, provider.as_ref()).await;
+        let store = open_store()?;
+        crate::sync::apply_links(&store, &project.id, &collected);
+    }
+
+    Ok(reports)
 }
 
 #[tauri::command]

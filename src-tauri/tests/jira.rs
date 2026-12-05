@@ -10,6 +10,7 @@ fn cfg(auth: AuthMode, email: Option<&str>) -> ProjectConfig {
         email: email.map(|e| e.to_string()),
         jql: "project = ABC".into(),
         repos: Vec::new(),
+        mr_base_url: None,
     }
 }
 

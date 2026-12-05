@@ -51,3 +51,17 @@ pub fn delete_token(project_id: &str) -> std::result::Result<(), SecretError> {
         Err(e) => Err(map_err(e)),
     }
 }
+
+pub fn save_gitlab_token(project_id: &str, token: &str) -> std::result::Result<(), SecretError> {
+    Entry::new(&format!("{SERVICE}-gitlab"), project_id)
+        .map_err(map_err)?
+        .set_password(token)
+        .map_err(map_err)
+}
+
+pub fn load_gitlab_token(project_id: &str) -> Option<String> {
+    Entry::new(&format!("{SERVICE}-gitlab"), project_id)
+        .ok()?
+        .get_password()
+        .ok()
+}

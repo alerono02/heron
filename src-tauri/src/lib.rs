@@ -3,6 +3,7 @@ use tauri::Manager;
 
 pub mod commands;
 pub mod comments;
+pub mod git;
 pub mod jira;
 pub mod secrets;
 pub mod settings;

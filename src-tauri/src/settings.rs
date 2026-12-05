@@ -31,6 +31,9 @@ pub struct ProjectConfig {
     pub jql: String,
     #[serde(default)]
     pub repos: Vec<RepoConfig>,
+    /// База GitLab для поиска MR, например https://git.company.dev
+    #[serde(default)]
+    pub mr_base_url: Option<String>,
 }
 
 #[derive(Debug, thiserror::Error)]

@@ -9,6 +9,7 @@ fn valid_cloud() -> ProjectConfig {
         email: Some("me@example.com".into()),
         jql: "project = ABC".into(),
         repos: Vec::new(),
+        mr_base_url: None,
     }
 }
 
