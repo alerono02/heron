@@ -1,0 +1,65 @@
+use heron_lib::jira::JiraIssue;
+use heron_lib::store::{Store, TaskFilter};
+use std::collections::BTreeMap;
+
+fn issue(key: &str, status: &str, category: &str) -> JiraIssue {
+    JiraIssue {
+        key: key.into(),
+        summary: format!("Задача {key}"),
+        status: status.into(),
+        status_category: category.into(),
+        description: String::new(),
+        updated: "2026-12-05T10:00:00.000+0300".into(),
+        assignee: Some("Александр Рыбаков".into()),
+        reporter: None,
+        epic_key: None,
+        epic_summary: None,
+        fields: BTreeMap::new(),
+        comments: Vec::new(),
+    }
+}
+
+#[test]
+fn same_key_in_two_projects_is_two_tasks() {
+    let s = Store::open_in_memory().unwrap();
+    s.upsert_task("abc", &issue("ABC-1", "To Do", "todo"), true).unwrap();
+    s.upsert_task("proj", &issue("ABC-1", "To Do", "todo"), true).unwrap();
+    assert_eq!(s.list_tasks(TaskFilter::default()).unwrap().len(), 2);
+}
+
+#[test]
+fn upsert_updates_status_in_place() {
+    let s = Store::open_in_memory().unwrap();
+    s.upsert_task("abc", &issue("ABC-1", "To Do", "todo"), true).unwrap();
+    s.upsert_task("abc", &issue("ABC-1", "Done", "done"), true).unwrap();
+    let rows = s.list_tasks(TaskFilter::default()).unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].status, "Done");
+    assert_eq!(rows[0].id, "abc:ABC-1");
+}
+
+#[test]
+fn mine_only_excludes_foreign_tasks() {
+    let s = Store::open_in_memory().unwrap();
+    s.upsert_task("abc", &issue("ABC-1", "To Do", "todo"), true).unwrap();
+    s.upsert_task("abc", &issue("ABC-2", "To Do", "todo"), false).unwrap();
+    let filter = TaskFilter {
+        mine_only: true,
+        ..Default::default()
+    };
+    let rows = s.list_tasks(filter).unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].key, "ABC-1");
+}
+
+#[test]
+fn search_filters_by_key_and_title() {
+    let s = Store::open_in_memory().unwrap();
+    s.upsert_task("abc", &issue("ABC-1", "To Do", "todo"), true).unwrap();
+    s.upsert_task("abc", &issue("ABC-2", "To Do", "todo"), true).unwrap();
+    let filter = TaskFilter {
+        query: Some("ABC-2".into()),
+        ..Default::default()
+    };
+    assert_eq!(s.list_tasks(filter).unwrap().len(), 1);
+}

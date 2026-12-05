@@ -1,0 +1,309 @@
+use rusqlite::{params, Connection, OptionalExtension};
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use crate::jira::JiraIssue;
+
+const MIGRATION: &str = include_str!("migrations/001_init.sql");
+
+#[derive(Debug, thiserror::Error)]
+pub enum StoreError {
+    #[error("База: {0}")]
+    Db(String),
+}
+
+pub type Result<T> = std::result::Result<T, StoreError>;
+
+impl From<rusqlite::Error> for StoreError {
+    fn from(e: rusqlite::Error) -> Self {
+        StoreError::Db(e.to_string())
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct TaskFilter {
+    pub mine_only: bool,
+    pub project: Option<String>,
+    pub board: Option<String>,
+    pub query: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TaskRow {
+    pub id: String,
+    pub key: String,
+    pub project_id: String,
+    pub title: String,
+    pub status: String,
+    pub status_category: String,
+    pub updated: String,
+    pub has_branch: bool,
+    pub mr_num: Option<String>,
+    pub mr_target: Option<String>,
+    pub is_mine: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct EventRow {
+    pub kind: String,
+    pub from_value: Option<String>,
+    pub to_value: Option<String>,
+    pub author: Option<String>,
+    pub at: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct LinkRow {
+    pub kind: String,
+    pub reference: String,
+    pub title: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TaskDetail {
+    pub row: TaskRow,
+    pub description: String,
+    pub epic_key: Option<String>,
+    pub epic_summary: Option<String>,
+    pub fields: Vec<(String, String)>,
+    pub events: Vec<EventRow>,
+    pub links: Vec<LinkRow>,
+}
+
+pub struct Store {
+    conn: Connection,
+}
+
+impl Store {
+    fn from_conn(conn: Connection) -> Result<Store> {
+        conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;")?;
+        conn.execute_batch(MIGRATION)?;
+        Ok(Store { conn })
+    }
+
+    pub fn open(path: &Path) -> Result<Store> {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| StoreError::Db(e.to_string()))?;
+        }
+        let conn = Connection::open(path)?;
+        Self::from_conn(conn)
+    }
+
+    pub fn open_in_memory() -> Result<Store> {
+        Self::from_conn(Connection::open_in_memory()?)
+    }
+
+    pub fn upsert_task(&self, project_id: &str, issue: &JiraIssue, is_mine: bool) -> Result<()> {
+        let id = format!("{project_id}:{}", issue.key);
+        let fields_json = serde_json::to_string(&issue.fields).unwrap_or_else(|_| "{}".into());
+        self.conn.execute(
+            "INSERT INTO task (id, project_id, jira_key, summary, status, status_category,
+                               description, assignee, reporter, updated_at, epic_key, epic_summary,
+                               is_mine, fields_json)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)
+             ON CONFLICT(id) DO UPDATE SET
+               summary=excluded.summary, status=excluded.status,
+               status_category=excluded.status_category, description=excluded.description,
+               assignee=excluded.assignee, reporter=excluded.reporter,
+               updated_at=excluded.updated_at, epic_key=excluded.epic_key,
+               epic_summary=excluded.epic_summary, is_mine=excluded.is_mine,
+               fields_json=excluded.fields_json",
+            params![
+                id,
+                project_id,
+                issue.key,
+                issue.summary,
+                issue.status,
+                issue.status_category,
+                issue.description,
+                issue.assignee,
+                issue.reporter,
+                issue.updated,
+                issue.epic_key,
+                issue.epic_summary,
+                if is_mine { 1 } else { 0 },
+                fields_json,
+            ],
+        )?;
+        self.replace_comments(&id, &issue.comments)?;
+        Ok(())
+    }
+
+    fn replace_comments(&self, task_id: &str, comments: &[crate::jira::Comment]) -> Result<()> {
+        self.conn
+            .execute("DELETE FROM event WHERE task_id = ?1 AND kind = 'comment'", params![task_id])?;
+        for c in comments {
+            self.conn.execute(
+                "INSERT INTO event (task_id, kind, from_value, to_value, author, at)
+                 VALUES (?1, 'comment', NULL, ?2, ?3, ?4)",
+                params![task_id, c.body, c.author, c.created],
+            )?;
+        }
+        Ok(())
+    }
+
+    pub fn list_tasks(&self, filter: TaskFilter) -> Result<Vec<TaskRow>> {
+        let mut sql = String::from(
+            "SELECT t.id, t.jira_key, t.project_id, t.summary, t.status, t.status_category,
+                    t.updated_at, t.is_mine,
+                    (SELECT COUNT(*) FROM link l WHERE l.task_id = t.id AND l.kind = 'branch'),
+                    (SELECT l.reference FROM link l WHERE l.task_id = t.id AND l.kind = 'mr' LIMIT 1)
+             FROM task t WHERE 1=1",
+        );
+        let mut args: Vec<rusqlite::types::Value> = Vec::new();
+
+        if filter.mine_only {
+            sql.push_str(" AND t.is_mine = 1");
+        }
+        if let Some(p) = filter.project {
+            sql.push_str(" AND t.project_id = ?");
+            args.push(p.into());
+        }
+        if let Some(b) = filter.board {
+            sql.push_str(" AND EXISTS (SELECT 1 FROM task_board tb WHERE tb.task_id = t.id AND tb.board_id = ?)");
+            args.push(b.into());
+        }
+        if let Some(q) = filter.query {
+            sql.push_str(" AND (lower(t.jira_key) LIKE ? OR lower(t.summary) LIKE ?)");
+            let like = format!("%{}%", q.to_lowercase());
+            args.push(like.clone().into());
+            args.push(like.into());
+        }
+        sql.push_str(" ORDER BY t.updated_at DESC");
+
+        let mut stmt = self.conn.prepare(&sql)?;
+        let rows = stmt
+            .query_map(rusqlite::params_from_iter(args), |r| {
+                let mr: Option<String> = r.get(9)?;
+                let (mr_num, mr_target) = match mr {
+                    Some(spec) => {
+                        let mut parts = spec.splitn(2, ' ');
+                        (
+                            parts.next().map(|s| s.to_string()),
+                            parts.next().map(|s| s.to_string()),
+                        )
+                    }
+                    None => (None, None),
+                };
+                Ok(TaskRow {
+                    id: r.get(0)?,
+                    key: r.get(1)?,
+                    project_id: r.get(2)?,
+                    title: r.get(3)?,
+                    status: r.get(4)?,
+                    status_category: r.get(5)?,
+                    updated: r.get(6)?,
+                    is_mine: r.get::<_, i64>(7)? == 1,
+                    has_branch: r.get::<_, i64>(8)? > 0,
+                    mr_num,
+                    mr_target,
+                })
+            })?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+
+    pub fn get_task(&self, task_id: &str) -> Result<Option<TaskDetail>> {
+        let row = self
+            .conn
+            .query_row(
+                "SELECT id, jira_key, project_id, summary, status, status_category, updated_at, is_mine
+                 FROM task WHERE id = ?1",
+                params![task_id],
+                |r| {
+                    Ok(TaskRow {
+                        id: r.get(0)?,
+                        key: r.get(1)?,
+                        project_id: r.get(2)?,
+                        title: r.get(3)?,
+                        status: r.get(4)?,
+                        status_category: r.get(5)?,
+                        updated: r.get(6)?,
+                        is_mine: r.get::<_, i64>(7)? == 1,
+                        has_branch: false,
+                        mr_num: None,
+                        mr_target: None,
+                    })
+                },
+            )
+            .optional()?;
+        let Some(row) = row else { return Ok(None) };
+
+        let description: String = self.conn.query_row(
+            "SELECT description FROM task WHERE id = ?1",
+            params![task_id],
+            |r| r.get(0),
+        )?;
+        let (epic_key, epic_summary): (Option<String>, Option<String>) = self.conn.query_row(
+            "SELECT epic_key, epic_summary FROM task WHERE id = ?1",
+            params![task_id],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        let fields_json: String = self.conn.query_row(
+            "SELECT fields_json FROM task WHERE id = ?1",
+            params![task_id],
+            |r| r.get(0),
+        )?;
+        let fields: BTreeMap<String, String> = serde_json::from_str(&fields_json).unwrap_or_default();
+
+        let mut ev = self.conn.prepare(
+            "SELECT kind, from_value, to_value, author, at FROM event WHERE task_id = ?1 ORDER BY at",
+        )?;
+        let events = ev
+            .query_map(params![task_id], |r| {
+                Ok(EventRow {
+                    kind: r.get(0)?,
+                    from_value: r.get(1)?,
+                    to_value: r.get(2)?,
+                    author: r.get(3)?,
+                    at: r.get(4)?,
+                })
+            })?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+
+        let mut lk = self.conn.prepare(
+            "SELECT kind, reference, title FROM link WHERE task_id = ?1 ORDER BY kind, reference",
+        )?;
+        let links = lk
+            .query_map(params![task_id], |r| {
+                Ok(LinkRow {
+                    kind: r.get(0)?,
+                    reference: r.get(1)?,
+                    title: r.get(2)?,
+                })
+            })?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+
+        Ok(Some(TaskDetail {
+            row,
+            description,
+            epic_key,
+            epic_summary,
+            fields: fields.into_iter().collect(),
+            events,
+            links,
+        }))
+    }
+
+    pub fn save_draft(&self, task_id: &str, text: &str) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO draft (task_id, text, updated_at) VALUES (?1, ?2, datetime('now'))
+             ON CONFLICT(task_id) DO UPDATE SET text = excluded.text, updated_at = excluded.updated_at",
+            params![task_id, text],
+        )?;
+        Ok(())
+    }
+
+    pub fn get_draft(&self, task_id: &str) -> Result<Option<String>> {
+        Ok(self
+            .conn
+            .query_row("SELECT text FROM draft WHERE task_id = ?1", params![task_id], |r| r.get(0))
+            .optional()?)
+    }
+
+    pub fn clear_draft(&self, task_id: &str) -> Result<()> {
+        self.conn
+            .execute("DELETE FROM draft WHERE task_id = ?1", params![task_id])?;
+        Ok(())
+    }
+}

@@ -5,6 +5,7 @@ pub mod commands;
 pub mod jira;
 pub mod secrets;
 pub mod settings;
+pub mod store;
 
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 
