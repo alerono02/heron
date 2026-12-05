@@ -452,21 +452,25 @@ select:focus {
   color: var(--t4);
   font-size: 11px;
 }
+.sidebar {
+  padding-top: 38px;
+}
 .pane-head.brand {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding-left: 84px;
-  min-height: 52px;
+  gap: 9px;
+  padding: 12px 16px;
+  min-height: 46px;
   text-transform: none;
-  letter-spacing: -0.01em;
-  font-size: 13px;
-  color: var(--t1);
+  letter-spacing: -0.03em;
+  font-size: 16px;
+  color: #ffffff;
   font-weight: 600;
   background: var(--surface);
+  border-bottom: 1px solid var(--line2);
 }
 .pane-head.brand .mark {
-  color: var(--t1);
+  color: #ffffff;
 }
 .pane-foot {
   display: flex;

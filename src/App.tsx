@@ -49,7 +49,7 @@ export default function App() {
     <div className="app">
       <aside className="pane sidebar">
         <div className="pane-head brand" data-tauri-drag-region>
-          <Mark size={16} />
+          <Mark size={22} />
           <span>Heron</span>
         </div>
         <div className="pane-body">
