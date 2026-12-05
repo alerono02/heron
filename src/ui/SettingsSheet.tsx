@@ -23,18 +23,32 @@ const blank = (): ProjectConfig => ({
   color: null,
 });
 
+type Tab = "projects" | "ai" | "view";
+
+const TABS: { id: Tab; name: string }[] = [
+  { id: "projects", name: "Проекты" },
+  { id: "ai", name: "ИИ" },
+  { id: "view", name: "Вид" },
+];
+
 export default function SettingsSheet({ onClose }: { onClose: () => void }) {
+  const [tab, setTab] = useState<Tab>("projects");
   const [settings, setSettings] = useState<Settings>({ projects: [] });
   const [tokens, setTokens] = useState<Record<string, string>>({});
   const [present, setPresent] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [check, setCheck] = useState<Record<string, string>>({});
+  const [ai, setAi] = useState({ endpoint: "", model: "", key: "" });
+  const [scale, setScale] = useState(100);
 
   useEffect(() => {
-    getSettings()
-      .then(setSettings)
-      .catch((e) => setError(String(e)));
+    getSettings().then(setSettings).catch((e) => setError(String(e)));
+    const raw = localStorage.getItem("heron.ai");
+    if (raw) setAi(JSON.parse(raw));
+    const s = Number(localStorage.getItem("heron.scale") ?? "100");
+    setScale(s);
+    document.documentElement.style.fontSize = `${s}%`;
   }, []);
 
   useEffect(() => {
@@ -46,11 +60,13 @@ export default function SettingsSheet({ onClose }: { onClose: () => void }) {
     });
   }, [settings.projects]);
 
-  const update = (index: number, patch: Partial<ProjectConfig>) =>
+  const update = (i: number, patch: Partial<ProjectConfig>) =>
     setSettings((s) => ({
       ...s,
-      projects: s.projects.map((p, i) => (i === index ? { ...p, ...patch } : p)),
+      projects: s.projects.map((p, k) => (k === i ? { ...p, ...patch } : p)),
     }));
+
+  const repo = (p: ProjectConfig) => p.repos[0] ?? { path: "", integration_branch: "develop" };
 
   const submit = async () => {
     setError(null);
@@ -61,6 +77,8 @@ export default function SettingsSheet({ onClose }: { onClose: () => void }) {
         if (token) await setToken(p.id, token);
       }
       await saveSettings(settings);
+      localStorage.setItem("heron.ai", JSON.stringify(ai));
+      localStorage.setItem("heron.scale", String(scale));
       setTokens({});
       setSaved(true);
     } catch (e) {
@@ -72,160 +90,219 @@ export default function SettingsSheet({ onClose }: { onClose: () => void }) {
     <div className="sheet-backdrop" onClick={onClose}>
       <div className="sheet" onClick={(e) => e.stopPropagation()}>
         <header className="sheet-head">
-          <div className="sheet-title">Проекты</div>
+          <div className="tabs">
+            {TABS.map((t) => (
+              <button key={t.id} className={tab === t.id ? "on" : ""} onClick={() => setTab(t.id)}>
+                {t.name}
+              </button>
+            ))}
+          </div>
           <button onClick={onClose}>Закрыть</button>
         </header>
 
         <div className="sheet-body">
-          {settings.projects.map((p, i) => (
-            <div className="project-card" key={i}>
-              <div className="grid2">
-                <label>
-                  Название
-                  <input
-                    value={p.name}
-                    onChange={(e) => update(i, { name: e.target.value })}
-                    placeholder="ABC · Payments"
-                  />
-                </label>
-                <label>
-                  ID (латиницей)
-                  <input
-                    value={p.id}
-                    onChange={(e) => update(i, { id: e.target.value })}
-                    placeholder="abc"
-                  />
-                </label>
-              </div>
-              <label>
-                Адрес Jira
-                <input
-                  value={p.base_url}
-                  onChange={(e) => {
-                    const url = e.target.value;
-                    const looksCloud = url.includes("atlassian.net");
-                    update(i, {
-                      base_url: url,
-                      auth: url.startsWith("https://") && !looksCloud ? "dc" : "cloud",
-                    });
-                  }}
-                  placeholder="https://abc.atlassian.net"
-                />
-              </label>
-              <div className="grid2">
-                <label>
-                  Авторизация
-                  <select
-                    value={p.auth}
-                    onChange={(e) => update(i, { auth: e.target.value as AuthMode })}
-                  >
-                    <option value="cloud">Jira Cloud (email + API-токен)</option>
-                    <option value="dc">Data Center (PAT)</option>
-                  </select>
-                </label>
-                {p.auth === "cloud" && (
+          {tab === "projects" &&
+            settings.projects.map((p, i) => (
+              <div className="project-card" key={i}>
+                <div className="grid2">
                   <label>
-                    Email
+                    Название
+                    <input value={p.name} onChange={(e) => update(i, { name: e.target.value })} />
+                  </label>
+                  <label>
+                    ID (латиницей)
+                    <input value={p.id} onChange={(e) => update(i, { id: e.target.value })} />
+                  </label>
+                </div>
+                <label>
+                  Адрес Jira
+                  <input
+                    value={p.base_url}
+                    onChange={(e) => {
+                      const url = e.target.value;
+                      const looksCloud = url.includes("atlassian.net");
+                      update(i, { base_url: url, auth: url.startsWith("https://") && !looksCloud ? "dc" : "cloud" });
+                    }}
+                    placeholder="https://jira.company.dev"
+                  />
+                </label>
+                <div className="grid2">
+                  <label>
+                    Авторизация
+                    <select value={p.auth} onChange={(e) => update(i, { auth: e.target.value as AuthMode })}>
+                      <option value="cloud">Jira Cloud (email + API-токен)</option>
+                      <option value="dc">Data Center (PAT)</option>
+                    </select>
+                  </label>
+                  {p.auth === "cloud" && (
+                    <label>
+                      Email
+                      <input
+                        value={p.email ?? ""}
+                        onChange={(e) => update(i, { email: e.target.value })}
+                        placeholder="me@example.com"
+                      />
+                    </label>
+                  )}
+                </div>
+                <div className="grid2">
+                  <label>
+                    Цвет проекта (ключ задачи)
                     <input
-                      value={p.email ?? ""}
-                      onChange={(e) => update(i, { email: e.target.value })}
-                      placeholder="me@example.com"
+                      value={p.color ?? ""}
+                      onChange={(e) => update(i, { color: e.target.value || null })}
+                      placeholder="#6fc2bd"
                     />
                   </label>
-                )}
-              </div>
-              {p.auth === "cloud" && p.base_url.startsWith("https://") && !p.base_url.includes("atlassian.net") && (
-                <div className="hint-box">
-                  Домен не похож на Jira Cloud. Скорее всего это Data Center — там нужен
-                  Personal Access Token.
-                  <button onClick={() => update(i, { auth: "dc" })}>Переключить на Data Center</button>
+                  <label>
+                    JQL
+                    <input value={p.jql} onChange={(e) => update(i, { jql: e.target.value })} />
+                  </label>
                 </div>
-              )}
-              <label>
-                Цвет проекта (ключ задачи)
-                <input
-                  value={p.color ?? ""}
-                  onChange={(e) => update(i, { color: e.target.value || null })}
-                  placeholder="#6fc2bd"
-                />
-              </label>
-              <label>
-                JQL
-                <input
-                  value={p.jql}
-                  onChange={(e) => update(i, { jql: e.target.value })}
-                  placeholder="project = ABC AND assignee = currentUser()"
-                />
-              </label>
-              <label>
-                Токен {present[p.id] ? "· уже в Keychain" : ""}
-                <input
-                  type="password"
-                  value={tokens[p.id] ?? ""}
-                  onChange={(e) =>
-                    setTokens((t) => ({ ...t, [p.id]: e.target.value }))
-                  }
-                  placeholder={present[p.id] ? "•••••••• (оставь пустым, чтобы не менять)" : "вставь токен"}
-                />
-              </label>
-              <div className="row-actions">
-                <button
-                  onClick={async () => {
-                    setCheck((c) => ({ ...c, [p.id]: "Проверяю…" }));
-                    try {
-                      await saveSettings(settings);
-                      const typed = tokens[p.id];
-                      if (typed) await setToken(p.id, typed);
-                      const msg = await testConnection(p.id);
-                      setCheck((c) => ({ ...c, [p.id]: msg }));
-                      setPresent((prev) => ({ ...prev, [p.id]: true }));
-                    } catch (e) {
-                      setCheck((c) => ({ ...c, [p.id]: String(e) }));
-                    }
-                  }}
-                >
-                  Проверить подключение
-                </button>
-                {present[p.id] && (
+
+                <div className="grid2">
+                  <label>
+                    Путь к клону
+                    <input
+                      value={repo(p).path}
+                      onChange={(e) => update(i, { repos: [{ ...repo(p), path: e.target.value }] })}
+                      placeholder="/Users/me/Code/web_client"
+                    />
+                  </label>
+                  <label>
+                    Интеграционная ветка
+                    <input
+                      value={repo(p).integration_branch}
+                      onChange={(e) =>
+                        update(i, { repos: [{ ...repo(p), integration_branch: e.target.value }] })
+                      }
+                      placeholder="develop"
+                    />
+                  </label>
+                </div>
+                <label>
+                  База GitLab (для MR)
+                  <input
+                    value={p.mr_base_url ?? ""}
+                    onChange={(e) => update(i, { mr_base_url: e.target.value || null })}
+                    placeholder="https://git.company.dev"
+                  />
+                </label>
+
+                <label>
+                  Токен Jira {present[p.id] ? "· уже сохранён" : ""}
+                  <input
+                    type="password"
+                    value={tokens[p.id] ?? ""}
+                    onChange={(e) => setTokens((t) => ({ ...t, [p.id]: e.target.value }))}
+                    placeholder={present[p.id] ? "•••••••• (оставь пустым)" : "вставь токен"}
+                  />
+                </label>
+
+                <div className="row-actions">
                   <button
                     onClick={async () => {
-                      await clearToken(p.id);
-                      setPresent((prev) => ({ ...prev, [p.id]: false }));
+                      setCheck((c) => ({ ...c, [p.id]: "Проверяю…" }));
+                      try {
+                        await saveSettings(settings);
+                        if (tokens[p.id]) await setToken(p.id, tokens[p.id]);
+                        const msg = await testConnection(p.id);
+                        setCheck((c) => ({ ...c, [p.id]: msg }));
+                        setPresent((prev) => ({ ...prev, [p.id]: true }));
+                      } catch (e) {
+                        setCheck((c) => ({ ...c, [p.id]: String(e) }));
+                      }
                     }}
                   >
-                    Удалить токен
+                    Проверить подключение
                   </button>
-                )}
-                <button
-                  onClick={() =>
-                    setSettings((s) => ({
-                      ...s,
-                      projects: s.projects.filter((_, k) => k !== i),
-                    }))
-                  }
-                >
-                  Удалить проект
-                </button>
-              </div>
-              {check[p.id] && (
-                <div className={check[p.id].startsWith("Подключено") ? "ok" : "err"}>
-                  {check[p.id]}
+                  {present[p.id] && (
+                    <button
+                      onClick={async () => {
+                        await clearToken(p.id);
+                        setPresent((prev) => ({ ...prev, [p.id]: false }));
+                      }}
+                    >
+                      Удалить токен
+                    </button>
+                  )}
+                  <button
+                    onClick={() =>
+                      setSettings((s) => ({ ...s, projects: s.projects.filter((_, k) => k !== i) }))
+                    }
+                  >
+                    Удалить проект
+                  </button>
                 </div>
-              )}
-            </div>
-          ))}
+                {check[p.id] && (
+                  <div className={check[p.id].startsWith("Подключено") ? "ok" : "err"}>{check[p.id]}</div>
+                )}
+              </div>
+            ))}
 
-          <button
-            className="add-project"
-            onClick={() =>
-              setSettings((s) => ({
-                ...s,
-                projects: [...s.projects, blank()],
-              }))
-            }
-          >
-            + Добавить проект
-          </button>
+          {tab === "ai" && (
+            <div className="project-card">
+              <div className="hint-box">
+                Ассистент появится следующим шагом. Поля ниже сохраняются, но пока никуда не ходят.
+              </div>
+              <label>
+                Endpoint (OpenAI-совместимый)
+                <input
+                  value={ai.endpoint}
+                  onChange={(e) => setAi({ ...ai, endpoint: e.target.value })}
+                  placeholder="https://api.openai.com/v1"
+                />
+              </label>
+              <div className="grid2">
+                <label>
+                  Модель
+                  <input
+                    value={ai.model}
+                    onChange={(e) => setAi({ ...ai, model: e.target.value })}
+                    placeholder="gpt-4o-mini"
+                  />
+                </label>
+                <label>
+                  Ключ
+                  <input
+                    type="password"
+                    value={ai.key}
+                    onChange={(e) => setAi({ ...ai, key: e.target.value })}
+                    placeholder="sk-…"
+                  />
+                </label>
+              </div>
+            </div>
+          )}
+
+          {tab === "view" && (
+            <div className="project-card">
+              <label>Масштаб текста</label>
+              <div className="row-actions">
+                {[100, 115, 130].map((s) => (
+                  <button
+                    key={s}
+                    className={scale === s ? "on" : ""}
+                    onClick={() => {
+                      setScale(s);
+                      document.documentElement.style.fontSize = `${s}%`;
+                    }}
+                  >
+                    {s}%
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {tab === "projects" && (
+            <button
+              className="add-project"
+              onClick={() => setSettings((s) => ({ ...s, projects: [...s.projects, blank()] }))}
+            >
+              + Добавить проект
+            </button>
+          )}
         </div>
 
         <footer className="sheet-foot">
