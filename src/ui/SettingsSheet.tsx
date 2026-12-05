@@ -23,12 +23,13 @@ const blank = (): ProjectConfig => ({
   color: null,
 });
 
-type Tab = "projects" | "ai" | "view";
+type Tab = "projects" | "repos" | "ai" | "notify";
 
 const TABS: { id: Tab; name: string }[] = [
-  { id: "projects", name: "Проекты" },
+  { id: "projects", name: "Проекты и доски" },
+  { id: "repos", name: "Репозитории" },
   { id: "ai", name: "ИИ" },
-  { id: "view", name: "Вид" },
+  { id: "notify", name: "Уведомления" },
 ];
 
 export default function SettingsSheet({ onClose }: { onClose: () => void }) {
@@ -41,11 +42,14 @@ export default function SettingsSheet({ onClose }: { onClose: () => void }) {
   const [check, setCheck] = useState<Record<string, string>>({});
   const [ai, setAi] = useState({ endpoint: "", model: "", key: "" });
   const [scale, setScale] = useState(100);
+  const [notify, setNotify] = useState({ interval: "5", quietFrom: "22:00", quietTo: "08:00" });
 
   useEffect(() => {
     getSettings().then(setSettings).catch((e) => setError(String(e)));
     const raw = localStorage.getItem("heron.ai");
     if (raw) setAi(JSON.parse(raw));
+    const n = localStorage.getItem("heron.notify");
+    if (n) setNotify(JSON.parse(n));
     const s = Number(localStorage.getItem("heron.scale") ?? "100");
     setScale(s);
     document.documentElement.style.fontSize = `${s}%`;
@@ -79,6 +83,7 @@ export default function SettingsSheet({ onClose }: { onClose: () => void }) {
       await saveSettings(settings);
       localStorage.setItem("heron.ai", JSON.stringify(ai));
       localStorage.setItem("heron.scale", String(scale));
+      localStorage.setItem("heron.notify", JSON.stringify(notify));
       setTokens({});
       setSaved(true);
     } catch (e) {
@@ -101,7 +106,7 @@ export default function SettingsSheet({ onClose }: { onClose: () => void }) {
         </header>
 
         <div className="sheet-body">
-          {tab === "projects" &&
+          {(tab === "projects" || tab === "repos") &&
             settings.projects.map((p, i) => (
               <div className="project-card" key={i}>
                 <div className="grid2">
@@ -237,14 +242,40 @@ export default function SettingsSheet({ onClose }: { onClose: () => void }) {
                 >
                   + Добавить доску
                 </button>
-                <label>
+                {tab === "projects" && (<label>
                   База GitLab (для MR)
                   <input
                     value={p.mr_base_url ?? ""}
                     onChange={(e) => update(i, { mr_base_url: e.target.value || null })}
                     placeholder="https://git.company.dev"
                   />
-                </label>
+                </label>)}
+                {tab === "repos" && (<>
+                  <label>Путь к клону</label>
+                  <input
+                    value={repo(p).path}
+                    onChange={(e) => update(i, { repos: [{ ...repo(p), path: e.target.value }] })}
+                    placeholder="/Users/me/Code/web_client"
+                  />
+                  <label>Интеграционная ветка</label>
+                  <input
+                    value={repo(p).integration_branch}
+                    onChange={(e) =>
+                      update(i, { repos: [{ ...repo(p), integration_branch: e.target.value }] })
+                    }
+                    placeholder="develop"
+                  />
+                  <label>База GitLab (для MR)</label>
+                  <input
+                    value={p.mr_base_url ?? ""}
+                    onChange={(e) => update(i, { mr_base_url: e.target.value || null })}
+                    placeholder="https://git.company.dev"
+                  />
+                  <div className="hint-box">
+                    Приложение только читает: ветки, коммиты, диффы. Интеграционная ветка задаёт,
+                    какие MR попадают в ревью.
+                  </div>
+                </>)}
 
                 <label>
                   Токен Jira {present[p.id] ? "· уже сохранён" : ""}
@@ -332,22 +363,32 @@ export default function SettingsSheet({ onClose }: { onClose: () => void }) {
             </div>
           )}
 
-          {tab === "view" && (
+          {tab === "notify" && (
             <div className="project-card">
-              <label>Масштаб текста</label>
-              <div className="row-actions">
-                {[100, 115, 130].map((s) => (
-                  <button
-                    key={s}
-                    className={scale === s ? "on" : ""}
-                    onClick={() => {
-                      setScale(s);
-                      document.documentElement.style.fontSize = `${s}%`;
-                    }}
-                  >
-                    {s}%
-                  </button>
-                ))}
+              <label>Опрос Jira и git</label>
+              <select
+                value={notify.interval}
+                onChange={(e) => setNotify({ ...notify, interval: e.target.value })}
+              >
+                <option value="1">каждую минуту</option>
+                <option value="5">каждые 5 минут</option>
+                <option value="15">каждые 15 минут</option>
+              </select>
+              <label>Тихие часы</label>
+              <div className="grid2">
+                <input
+                  value={notify.quietFrom}
+                  onChange={(e) => setNotify({ ...notify, quietFrom: e.target.value })}
+                  placeholder="22:00"
+                />
+                <input
+                  value={notify.quietTo}
+                  onChange={(e) => setNotify({ ...notify, quietTo: e.target.value })}
+                  placeholder="08:00"
+                />
+              </div>
+              <div className="hint-box">
+                Уведомления появятся вместе с поповером: пока приложение только показывает список.
               </div>
             </div>
           )}
