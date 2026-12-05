@@ -19,6 +19,18 @@
         "minHeight": 620,
         "titleBarStyle": "Overlay",
         "hiddenTitle": true
+      },
+      {
+        "label": "popover",
+        "title": "Heron",
+        "url": "index.html?popover=1",
+        "width": 340,
+        "height": 420,
+        "visible": false,
+        "decorations": false,
+        "resizable": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true
       }
     ],
     "security": {

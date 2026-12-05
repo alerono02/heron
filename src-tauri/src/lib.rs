@@ -1,10 +1,10 @@
-use tauri::menu::{Menu, MenuItem};
 use tauri::Manager;
 
 pub mod commands;
 pub mod comments;
 pub mod digest;
 pub mod git;
+pub mod tray;
 pub mod jira;
 pub mod secrets;
 pub mod settings;
@@ -38,6 +38,7 @@ pub fn run() {
             commands::digest_get,
             commands::boards_get,
             commands::tasks_review,
+            commands::open_main_window,
             commands::task_transitions,
             commands::task_transition,
             commands::comment_draft_get,
@@ -45,31 +46,15 @@ pub fn run() {
             commands::comment_send
         ])
         .setup(|app| {
-            let quit = MenuItem::with_id(app, "quit", "Выйти из Heron", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&quit])?;
-
-            TrayIconBuilder::new()
-                .icon(app.default_window_icon().unwrap().clone())
-                .icon_as_template(true)
-                .menu(&menu)
-                .show_menu_on_left_click(false)
-                .on_menu_event(|app, event| {
-                    if event.id() == "quit" {
-                        app.exit(0);
+            crate::tray::build(app.handle())?;
+            if let Some(pop) = app.get_webview_window("popover") {
+                let handle = pop.clone();
+                pop.on_window_event(move |event| {
+                    if let tauri::WindowEvent::Focused(false) = event {
+                        let _ = handle.hide();
                     }
-                })
-                .on_tray_icon_event(|tray, event| {
-                    if let TrayIconEvent::Click {
-                        button: MouseButton::Left,
-                        button_state: MouseButtonState::Up,
-                        ..
-                    } = event
-                    {
-                        show_main(tray.app_handle());
-                    }
-                })
-                .build(app)?;
-
+                });
+            }
             Ok(())
         })
         .run(tauri::generate_context!())

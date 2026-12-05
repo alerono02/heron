@@ -264,3 +264,11 @@ pub fn boards_get(project_id: String, mine_only: bool) -> Result<Vec<BoardInfo>,
 pub fn tasks_review() -> Result<Vec<TaskRow>, String> {
     open_store()?.review_tasks().map_err(err)
 }
+
+#[tauri::command]
+pub fn open_main_window(app: tauri::AppHandle) {
+    if let Some(w) = tauri::Manager::get_webview_window(&app, "main") {
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
