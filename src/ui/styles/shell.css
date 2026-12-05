@@ -452,3 +452,35 @@ select:focus {
   color: var(--t4);
   font-size: 11px;
 }
+.pane-head.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 84px;
+  min-height: 52px;
+  text-transform: none;
+  letter-spacing: -0.01em;
+  font-size: 13px;
+  color: var(--t1);
+  font-weight: 600;
+  background: var(--surface);
+}
+.pane-head.brand .mark {
+  color: var(--t1);
+}
+.pane-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mark {
+  flex: none;
+}
+.app {
+  grid-template-columns: 232px 372px 1fr;
+}
+@media (max-width: 1180px) {
+  .app {
+    grid-template-columns: 210px 340px 1fr;
+  }
+}
