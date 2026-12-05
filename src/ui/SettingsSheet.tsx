@@ -353,8 +353,14 @@ export default function SettingsSheet({
                             aria-label="Фильтр JQL"
                             value={p.jql}
                             onChange={(e) => update(i, { jql: e.target.value })}
+                            placeholder="пусто — все задачи проектов досок"
                             spellCheck={false}
                           />
+                        </div>
+                        <div className="set-note tight">
+                          Пустой фильтр — это «все задачи проектов, которые покрыты досками»
+                          (PLAVNO, OIL, PH). Свой JQL сужает выборку, например
+                          <span className="mono"> assignee = currentUser()</span>.
                         </div>
                         <div className="row-line">
                           <span className="lbl">Токен</span>

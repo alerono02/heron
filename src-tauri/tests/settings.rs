@@ -44,10 +44,30 @@ fn cloud_without_email_is_rejected() {
 }
 
 #[test]
-fn empty_jql_is_rejected() {
-    let p = ProjectConfig {
+fn empty_jql_means_all_boards_projects() {
+    let mut p = ProjectConfig {
         jql: "   ".into(),
         ..valid_cloud()
     };
-    assert!(p.validate().is_err());
+    assert!(p.validate().is_ok());
+    assert!(heron_lib::settings::effective_jql(&p).contains("currentUser"));
+
+    p.boards.push(heron_lib::settings::BoardConfig {
+        id: "abc-x".into(),
+        name: "X".into(),
+        jql: "project = ABC".into(),
+        color: None,
+        jira_board_id: Some(1),
+        jira_project: Some("ABC".into()),
+    });
+    p.boards.push(heron_lib::settings::BoardConfig {
+        id: "oil-y".into(),
+        name: "Y".into(),
+        jql: "project = OIL".into(),
+        color: None,
+        jira_board_id: Some(2),
+        jira_project: Some("OIL".into()),
+    });
+    let jql = heron_lib::settings::effective_jql(&p);
+    assert_eq!(jql, "project in (\"ABC\", \"OIL\") ORDER BY updated DESC");
 }

@@ -43,7 +43,7 @@ pub fn effective_boards(project: &ProjectConfig) -> Vec<BoardConfig> {
         return vec![BoardConfig {
             id: format!("{}-all", project.id),
             name: "Всё".to_string(),
-            jql: project.jql.clone(),
+            jql: effective_jql(project),
             color: None,
             jira_board_id: None,
             jira_project: Some(project.id.clone()),
@@ -76,8 +76,6 @@ pub struct ProjectConfig {
 pub enum SettingsError {
     #[error("Адрес Jira должен начинаться с https:// — сейчас [{0}]")]
     NotHttps(String),
-    #[error("Пустой JQL у проекта [{0}]")]
-    EmptyJql(String),
     #[error("Для Jira Cloud нужен email — без него basic auth не соберётся")]
     EmailRequired,
     #[error("Проект с id [{0}] уже есть")]
@@ -94,9 +92,6 @@ impl ProjectConfig {
     pub fn validate(&self) -> Result<()> {
         if !self.base_url.starts_with("https://") {
             return Err(SettingsError::NotHttps(self.base_url.clone()));
-        }
-        if self.jql.trim().is_empty() {
-            return Err(SettingsError::EmptyJql(self.id.clone()));
         }
         if self.auth == AuthMode::Cloud {
             match self.email.as_deref() {
@@ -165,3 +160,28 @@ fn restrict_permissions(path: &std::path::Path) {
 
 #[cfg(not(unix))]
 fn restrict_permissions(_path: &std::path::Path) {}
+
+/// Пустой JQL — это не ошибка: значит «все задачи проектов, покрытых досками».
+/// Доски ещё не подтянуты — тогда хотя бы свои задачи, иначе Jira не примет запрос.
+pub fn effective_jql(project: &ProjectConfig) -> String {
+    if !project.jql.trim().is_empty() {
+        return project.jql.clone();
+    }
+    let mut keys: Vec<String> = Vec::new();
+    for board in &project.boards {
+        if let Some(key) = &board.jira_project {
+            if !keys.contains(key) {
+                keys.push(key.clone());
+            }
+        }
+    }
+    if keys.is_empty() {
+        return "assignee = currentUser() ORDER BY updated DESC".to_string();
+    }
+    let list = keys
+        .iter()
+        .map(|k| format!("\"{k}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!("project in ({list}) ORDER BY updated DESC")
+}

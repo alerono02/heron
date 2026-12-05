@@ -313,6 +313,16 @@
   line-height: 1.5;
   color: #8f8f9b;
 }
+.set-note.tight {
+  margin: 4px 0 8px 166px;
+  max-width: 46ch;
+  font-size: 12.5px;
+}
+.set-note .mono {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 12px;
+  color: #93a4bd;
+}
 .addbtn {
   width: 100%;
   height: 30px;

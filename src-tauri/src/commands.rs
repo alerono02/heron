@@ -131,7 +131,7 @@ pub async fn sync_now() -> Result<Vec<SyncReport>, String> {
         }
         let me = client.myself().await.unwrap_or_default();
         let result = client
-            .search(&project.jql, ISSUE_FIELDS)
+            .search(&crate::settings::effective_jql(project), ISSUE_FIELDS)
             .await
             .map_err(|e| e.to_string());
 
@@ -362,7 +362,23 @@ pub async fn boards_discover(project_id: String) -> Result<Vec<BoardRef>, String
         .ok_or_else(|| format!("Проект [{project_id}] не найден"))?;
     let token = crate::secrets::load_token(&project.id).map_err(|e| e.to_string())?;
     let client = JiraClient::new(project, token);
-    client.boards(&project.id).await.map_err(err)
+    // id подключения может не совпадать с ключом проекта Jira — тогда идём
+    // по проектам, которые уже известны по доскам.
+    let mut keys: Vec<String> = vec![project.id.clone()];
+    for b in &project.boards {
+        if let Some(k) = &b.jira_project {
+            if !keys.contains(k) {
+                keys.push(k.clone());
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for key in keys {
+        if let Ok(found) = client.boards(&key).await {
+            out.extend(found);
+        }
+    }
+    Ok(out)
 }
 
 #[tauri::command]
