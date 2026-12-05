@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { type TaskDetail, getTask } from "../api";
+import { type TaskDetail, type Transition, getTask, taskTransition, taskTransitions } from "../api";
 
 const LABELS: Record<string, string> = {
   issuetype: "Тип",
@@ -19,13 +19,20 @@ export function fieldsToRows(fields: [string, string][]) {
 export default function DetailPane({ taskId }: { taskId: string | null }) {
   const [detail, setDetail] = useState<TaskDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [transitions, setTransitions] = useState<Transition[]>([]);
+  const [menuOpen, setMenuOpen] = useState(false);
 
-  useEffect(() => {
+  const reload = () => {
     if (!taskId) return;
     getTask(taskId)
       .then(setDetail)
       .catch((e) => setError(String(e)));
-  }, [taskId]);
+    taskTransitions(taskId)
+      .then(setTransitions)
+      .catch(() => setTransitions([]));
+  };
+
+  useEffect(reload, [taskId]);
 
   if (!taskId) return <div className="pane-body">Выбери задачу слева</div>;
   if (error) return <div className="pane-body err">{error}</div>;
@@ -40,7 +47,35 @@ export default function DetailPane({ taskId }: { taskId: string | null }) {
           <span className="key">{detail.row.key}</span>
           <span>·</span>
           <span>{detail.row.project_id}</span>
-          <span className={`cat cat-${detail.row.status_category}`}>{detail.row.status}</span>
+          <div className="status-wrap">
+            <button
+              className={`status-btn cat-${detail.row.status_category}`}
+              onClick={() => setMenuOpen((v) => !v)}
+            >
+              {detail.row.status}
+            </button>
+            {menuOpen && (
+              <div className="status-menu">
+                {transitions.length === 0 && <div className="status-empty">Jira не предлагает переходов</div>}
+                {transitions.map((t) => (
+                  <button
+                    key={t.id}
+                    onClick={async () => {
+                      setMenuOpen(false);
+                      try {
+                        await taskTransition(detail.row.id, t.id);
+                        reload();
+                      } catch (e) {
+                        setError(String(e));
+                      }
+                    }}
+                  >
+                    {t.name} <span className="status-to">{t.to_status}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
         <h1>{detail.row.title}</h1>
 

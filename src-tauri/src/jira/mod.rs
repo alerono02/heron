@@ -18,7 +18,7 @@ pub enum JiraError {
 
 pub type Result<T> = std::result::Result<T, JiraError>;
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct Comment {
     pub id: String,
     pub author: String,
@@ -26,7 +26,7 @@ pub struct Comment {
     pub created: String,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct Transition {
     pub id: String,
     pub name: String,
@@ -156,6 +156,34 @@ impl JiraClient {
             .get_json(&format!("issue/{key}?expand=renderedFields"))
             .await?;
         parse_issue_value(&v, self.api_version())
+    }
+
+    pub async fn transition(&self, key: &str, transition_id: &str) -> Result<()> {
+        let url = format!("{}/{api}/issue/{key}/transitions", self.base_url, api = self.api);
+        let resp = self
+            .http
+            .post(&url)
+            .header("Authorization", &self.auth)
+            .header("Accept", "application/json")
+            .json(&serde_json::json!({ "transition": { "id": transition_id } }))
+            .send()
+            .await
+            .map_err(|e| JiraError::Network(e.to_string()))?;
+        let status = resp.status();
+        if status.is_success() {
+            return Ok(());
+        }
+        let text = resp.text().await.unwrap_or_default();
+        let message = serde_json::from_str::<Value>(&text)
+            .ok()
+            .and_then(|v| {
+                v.get("errorMessages")
+                    .and_then(|m| m.get(0))
+                    .and_then(|m| m.as_str())
+                    .map(|s| s.to_string())
+            })
+            .unwrap_or_else(|| text.chars().take(300).collect());
+        Err(JiraError::Http { status: status.as_u16(), message })
     }
 
     pub async fn myself(&self) -> Result<String> {
@@ -424,4 +452,8 @@ fn urlencode(s: &str) -> String {
         }
     }
     out
+}
+
+pub fn transition_body(id: &str) -> String {
+    format!(r#"{{"transition":{{"id":"{id}"}}}}"#)
 }

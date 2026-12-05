@@ -31,7 +31,9 @@ pub fn run() {
             commands::jira_test_connection,
             commands::sync_now,
             commands::tasks_list,
-            commands::task_get
+            commands::task_get,
+            commands::task_transitions,
+            commands::task_transition
         ])
         .setup(|app| {
             let quit = MenuItem::with_id(app, "quit", "Выйти из Heron", true, None::<&str>)?;

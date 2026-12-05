@@ -110,3 +110,34 @@ pub fn tasks_list(filter: TaskFilter) -> Result<Vec<TaskRow>, String> {
 pub fn task_get(task_id: String) -> Result<Option<TaskDetail>, String> {
     open_store()?.get_task(&task_id).map_err(err)
 }
+
+fn project_for_task(task_id: &str) -> Result<crate::settings::ProjectConfig, String> {
+    let project_id = task_id.split(':').next().unwrap_or_default().to_string();
+    let settings = Settings::load().map_err(err)?;
+    settings
+        .projects
+        .into_iter()
+        .find(|p| p.id == project_id)
+        .ok_or_else(|| format!("Проект [{project_id}] не найден"))
+}
+
+#[tauri::command]
+pub async fn task_transitions(task_id: String) -> Result<Vec<crate::jira::Transition>, String> {
+    let project = project_for_task(&task_id)?;
+    let token = secrets::load_token(&project.id).map_err(err)?;
+    let key = task_id.split(':').nth(1).unwrap_or_default().to_string();
+    let client = JiraClient::new(&project, token);
+    client.transitions(&key).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn task_transition(task_id: String, transition_id: String) -> Result<(), String> {
+    let project = project_for_task(&task_id)?;
+    let token = secrets::load_token(&project.id).map_err(err)?;
+    let key = task_id.split(':').nth(1).unwrap_or_default().to_string();
+    let client = JiraClient::new(&project, token);
+    client
+        .transition(&key, &transition_id)
+        .await
+        .map_err(|e| e.to_string())
+}

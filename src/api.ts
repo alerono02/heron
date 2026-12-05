@@ -76,3 +76,14 @@ export const listTasks = (filter: TaskFilter) =>
 export const syncNow = () => invoke<SyncReport[]>("sync_now");
 export const getTask = (taskId: string) =>
   invoke<TaskDetail | null>("task_get", { taskId });
+
+export interface Transition {
+  id: string;
+  name: string;
+  to_status: string;
+}
+
+export const taskTransitions = (taskId: string) =>
+  invoke<Transition[]>("task_transitions", { taskId });
+export const taskTransition = (taskId: string, transitionId: string) =>
+  invoke<void>("task_transition", { taskId, transitionId });
