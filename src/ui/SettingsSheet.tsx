@@ -99,7 +99,14 @@ export default function SettingsSheet({ onClose }: { onClose: () => void }) {
                 Адрес Jira
                 <input
                   value={p.base_url}
-                  onChange={(e) => update(i, { base_url: e.target.value })}
+                  onChange={(e) => {
+                    const url = e.target.value;
+                    const looksCloud = url.includes("atlassian.net");
+                    update(i, {
+                      base_url: url,
+                      auth: url.startsWith("https://") && !looksCloud ? "dc" : "cloud",
+                    });
+                  }}
                   placeholder="https://abc.atlassian.net"
                 />
               </label>
@@ -147,7 +154,9 @@ export default function SettingsSheet({ onClose }: { onClose: () => void }) {
               <div className="row-actions">
                 <button
                   onClick={async () => {
+                    setCheck((c) => ({ ...c, [p.id]: "Проверяю…" }));
                     try {
+                      await saveSettings(settings);
                       const typed = tokens[p.id];
                       if (typed) await setToken(p.id, typed);
                       const msg = await testConnection(p.id);
