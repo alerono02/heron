@@ -113,6 +113,7 @@ const demoDetail = (id: string): TaskDetail => ({
   epic_key: "ABC-100",
   epic_summary: "Биллинг: новый шлюз",
   reporter: "Анна Ширшова",
+  assignee: "Анна Ширшова",
   fields: [
     ["issuetype", "Тип", "Ошибка"],
     ["priority", "Приоритет", "Medium"],
@@ -477,6 +478,7 @@ export interface TaskDetail {
   epic_key: string | null;
   epic_summary: string | null;
   reporter: string | null;
+  assignee: string | null;
   fields: [string, string, string][];
   events: {
     kind: string;

@@ -93,6 +93,8 @@ pub struct TaskDetail {
     pub epic_summary: Option<String>,
     /// Автор задачи из Jira (`reporter`).
     pub reporter: Option<String>,
+    /// Исполнитель из Jira (`assignee`).
+    pub assignee: Option<String>,
     /// id поля, подпись, значение.
     pub fields: Vec<(String, String, String)>,
     pub events: Vec<EventRow>,
@@ -377,14 +379,15 @@ impl Store {
                 description_blocks = crate::jira::blocks_from_plain(&description);
             }
         }
-        let (epic_key, epic_summary, reporter): (
+        let (epic_key, epic_summary, reporter, assignee): (
+            Option<String>,
             Option<String>,
             Option<String>,
             Option<String>,
         ) = self.conn.query_row(
-            "SELECT epic_key, epic_summary, reporter FROM task WHERE id = ?1",
+            "SELECT epic_key, epic_summary, reporter, assignee FROM task WHERE id = ?1",
             params![task_id],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
         )?;
         let fields_json: String = self.conn.query_row(
             "SELECT fields_json FROM task WHERE id = ?1",
@@ -441,6 +444,7 @@ impl Store {
             epic_key,
             epic_summary,
             reporter,
+            assignee,
             fields: fields
                 .into_iter()
                 .map(|(id, value)| {

@@ -1,4 +1,4 @@
-use heron_lib::git::find_refs;
+use heron_lib::git::{discover_repos, find_refs};
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -43,4 +43,22 @@ fn task_without_branch_returns_empty() {
     let repo = temp_repo("empty", &[]);
     let refs = find_refs(&repo, "ABC-999").unwrap();
     assert!(refs.branches.is_empty() && refs.commits.is_empty());
+}
+
+#[test]
+fn discovers_clones_inside_workspace_folder() {
+    let root = std::env::temp_dir().join(format!("heron-workspace-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("api/.git")).unwrap();
+    std::fs::create_dir_all(root.join("metrics/.git")).unwrap();
+    std::fs::create_dir_all(root.join(".hidden/.git")).unwrap();
+    std::fs::create_dir_all(root.join("not-a-repo")).unwrap();
+
+    let repos = discover_repos(&root);
+    assert_eq!(repos.len(), 2);
+    assert!(repos.iter().any(|p| p.ends_with("api")));
+    assert!(repos.iter().any(|p| p.ends_with("metrics")));
+    assert!(discover_repos(&root.join("api")) == vec![root.join("api")]);
+
+    let _ = std::fs::remove_dir_all(&root);
 }

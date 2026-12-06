@@ -1,3 +1,4 @@
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -43,6 +44,29 @@ fn git(repo: &Path, args: &[&str]) -> Result<String> {
 
 pub fn is_repo(path: &Path) -> bool {
     path.join(".git").exists()
+}
+
+/// Настройки могут указывать на папку-воркспейс с несколькими клонами
+/// (`~/Code/plvn`), а не на один репозиторий. Ищем клоны на один уровень вглубь.
+pub fn discover_repos(path: &Path) -> Vec<PathBuf> {
+    if is_repo(path) {
+        return vec![path.to_path_buf()];
+    }
+    let mut repos = Vec::new();
+    if let Ok(entries) = fs::read_dir(path) {
+        for entry in entries.flatten() {
+            let child = entry.path();
+            let hidden = child
+                .file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.starts_with('.'));
+            if !hidden && child.is_dir() && is_repo(&child) {
+                repos.push(child);
+            }
+        }
+    }
+    repos.sort();
+    repos
 }
 
 pub fn remote_url(repo: &Path) -> Option<String> {

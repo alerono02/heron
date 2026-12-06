@@ -268,7 +268,13 @@ export default function DetailPane({
         <h1>{row.title}</h1>
 
         <div className="meta-line">
-          <span>{detail.reporter ?? (row.is_mine ? "на мне" : "не на мне")}</span>
+          <span>Исполнитель: {detail.assignee ?? "не назначена"}</span>
+          {detail.reporter && detail.reporter !== detail.assignee && (
+            <>
+              <span className="mdot">·</span>
+              <span>Автор: {detail.reporter}</span>
+            </>
+          )}
           {row.updated && (
             <>
               <span className="mdot">·</span>

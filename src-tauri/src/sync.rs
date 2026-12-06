@@ -108,13 +108,39 @@ pub async fn collect_for_repos(
 ) -> Vec<Collected> {
     let mut out = Vec::new();
     for repo in repos {
+        let clones = crate::git::discover_repos(&repo.path);
+        if clones.is_empty() {
+            continue;
+        }
         for key in keys {
-            let Ok(refs) = crate::git::find_refs(&repo.path, key) else {
+            let mut refs = Refs::default();
+            let mut branch_repo: Option<std::path::PathBuf> = None;
+            for clone in &clones {
+                let Ok(found) = crate::git::find_refs(clone, key) else {
+                    continue;
+                };
+                for branch in found.branches {
+                    if !refs.branches.contains(&branch) {
+                        if branch_repo.is_none() {
+                            branch_repo = Some(clone.clone());
+                        }
+                        refs.branches.push(branch);
+                    }
+                }
+                for commit in found.commits {
+                    if !refs.commits.iter().any(|c| c.sha == commit.sha) {
+                        refs.commits.push(commit);
+                    }
+                }
+            }
+            if refs.branches.is_empty() && refs.commits.is_empty() {
                 continue;
-            };
+            }
             let mut mr: Option<Mr> = None;
-            if let (Some(provider), Some(branch)) = (provider, refs.branches.first()) {
-                if let Some(remote) = crate::git::remote_url(&repo.path) {
+            if let (Some(provider), Some(branch), Some(path)) =
+                (provider, refs.branches.first(), branch_repo.as_ref())
+            {
+                if let Some(remote) = crate::git::remote_url(path) {
                     mr = crate::git::mr::detect_mr(provider, &remote, branch, &repo.integration_branch)
                         .await
                         .unwrap_or(None);
