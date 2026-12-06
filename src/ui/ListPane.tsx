@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import type { TaskRow } from "../api";
 import { commitCountLabel, relativeAge } from "./code-links";
+import PriorityTag from "./PriorityTag";
 
 export function formatMeta(row: TaskRow): string {
   if (row.mr_num) return `${row.mr_num} → ${row.mr_target ?? "?"}`;
@@ -168,6 +169,12 @@ export default function ListPane({
                     <span>кода нет</span>
                   </>
                 )}
+              </span>
+              <span className="row-people">
+                <span className="row-person" title={row.assignee ?? "Исполнитель не назначен"}>
+                  {row.assignee ?? "не назначена"}
+                </span>
+                <PriorityTag value={row.priority} />
               </span>
               <span
                 className={`strip${(row.activity ?? []).some(Boolean) ? "" : " stale"}`}

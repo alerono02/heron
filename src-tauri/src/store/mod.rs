@@ -59,6 +59,9 @@ pub struct TaskRow {
     pub activity: Vec<u8>,
     /// Доски Jira, на которых лежит задача.
     pub boards: Vec<String>,
+    /// Исполнитель и приоритет для строки списка/карточки.
+    pub assignee: Option<String>,
+    pub priority: Option<String>,
     /// Дата решения (Jira `duedate`), `YYYY-MM-DD`.
     pub due: Option<String>,
 }
@@ -136,6 +139,14 @@ impl Store {
                 "ALTER TABLE task ADD COLUMN description_blocks TEXT NOT NULL DEFAULT '[]'",
             )?;
         }
+        let has_priority: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('task') WHERE name = 'priority'",
+            [],
+            |r| r.get(0),
+        )?;
+        if has_priority == 0 {
+            conn.execute_batch("ALTER TABLE task ADD COLUMN priority TEXT")?;
+        }
         let has_event_blocks: i64 = conn.query_row(
             "SELECT COUNT(*) FROM pragma_table_info('event') WHERE name = 'blocks_json'",
             [],
@@ -173,8 +184,9 @@ impl Store {
         self.conn.execute(
             "INSERT INTO task (id, project_id, jira_key, summary, status, status_category,
                                description, description_blocks, assignee, reporter, updated_at,
-                               epic_key, epic_summary, is_mine, fields_json, due_at, jira_project)
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17)
+                               epic_key, epic_summary, is_mine, fields_json, due_at, jira_project,
+                               priority)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18)
              ON CONFLICT(id) DO UPDATE SET
                summary=excluded.summary, status=excluded.status,
                status_category=excluded.status_category, description=excluded.description,
@@ -183,7 +195,7 @@ impl Store {
                updated_at=excluded.updated_at, epic_key=excluded.epic_key,
                epic_summary=excluded.epic_summary, is_mine=excluded.is_mine,
                fields_json=excluded.fields_json, due_at=excluded.due_at,
-               jira_project=excluded.jira_project",
+               jira_project=excluded.jira_project, priority=excluded.priority",
             params![
                 id,
                 project_id,
@@ -202,6 +214,7 @@ impl Store {
                 fields_json,
                 due_of(issue),
                 issue.project_key,
+                priority_of(issue),
             ],
         )?;
         self.replace_comments(&id, &issue.comments)?;
@@ -232,7 +245,7 @@ impl Store {
                     (SELECT l.reference FROM link l WHERE l.task_id = t.id AND l.kind = 'mr' LIMIT 1),
                     (SELECT l.reference FROM link l WHERE l.task_id = t.id AND l.kind = 'branch' LIMIT 1),
                     (SELECT group_concat(tb.board_id) FROM task_board tb WHERE tb.task_id = t.id),
-                    t.due_at, t.jira_project
+                    t.due_at, t.jira_project, t.assignee, t.priority
              FROM task t WHERE 1=1",
         );
         let mut args: Vec<rusqlite::types::Value> = Vec::new();
@@ -295,6 +308,8 @@ impl Store {
                     boards: split_boards(r.get::<_, Option<String>>(12)?),
                     due: r.get(13)?,
                     jira_project: r.get(14)?,
+                    assignee: r.get(15)?,
+                    priority: r.get(16)?,
                 })
             })?
             .collect::<std::result::Result<Vec<_>, _>>()?;
@@ -335,7 +350,7 @@ impl Store {
             .conn
             .query_row(
                 "SELECT id, jira_key, project_id, summary, status, status_category, updated_at, is_mine,
-                        due_at, jira_project
+                        due_at, jira_project, assignee, priority
                  FROM task WHERE id = ?1",
                 params![task_id],
                 |r| {
@@ -357,6 +372,8 @@ impl Store {
                         boards: Vec::new(),
                         due: r.get(8)?,
                         jira_project: r.get(9)?,
+                        assignee: r.get(10)?,
+                        priority: r.get(11)?,
                     })
                 },
             )
@@ -514,7 +531,7 @@ impl Store {
                     (SELECT l.reference FROM link l WHERE l.task_id = t.id AND l.kind = 'mr' LIMIT 1),
                     (SELECT l.reference FROM link l WHERE l.task_id = t.id AND l.kind = 'branch' LIMIT 1),
                     (SELECT group_concat(tb.board_id) FROM task_board tb WHERE tb.task_id = t.id),
-                    t.due_at, t.jira_project
+                    t.due_at, t.jira_project, t.assignee, t.priority
              FROM task t
              WHERE t.is_mine = 0
                AND EXISTS (SELECT 1 FROM link l WHERE l.task_id = t.id AND l.kind = 'mr')
@@ -548,6 +565,8 @@ impl Store {
                     boards: split_boards(r.get::<_, Option<String>>(12)?),
                     due: r.get(13)?,
                     jira_project: r.get(14)?,
+                    assignee: r.get(15)?,
+                    priority: r.get(16)?,
                 })
             })?
             .collect::<std::result::Result<Vec<_>, _>>()?;
@@ -663,6 +682,10 @@ fn looks_like_wiki(text: &str) -> bool {
             || line.starts_with("# ")
             || (line.contains('[') && line.contains('|') && line.contains(']'))
     })
+}
+
+fn priority_of(issue: &JiraIssue) -> Option<String> {
+    issue.fields.get("priority").cloned()
 }
 
 /// Дата решения: штатный `duedate`, иначе кастомное поле с подходящим названием

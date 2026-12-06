@@ -58,6 +58,21 @@ const demoRows: TaskRow[] = [
   },
 ];
 
+const demoPeople: Record<string, [string, string]> = {
+  "ABC-412": ["Анна Ширшова", "High"],
+  "ABC-390": ["Рыбаков Александр", "Medium"],
+  "ABC-401": ["Владимир Подъяпольский", "Low"],
+  "ABC-380": ["Анна Ширшова", "Medium"],
+  "PLAVNO-501": ["Рыбаков Александр", "High"],
+  "OIL-10": ["Владимир Подъяпольский", "Low"],
+  "PH-3": ["Анна Ширшова", "Medium"],
+};
+for (const row of demoRows) {
+  const [assignee, priority] = demoPeople[row.key] ?? [];
+  row.assignee = assignee ?? null;
+  row.priority = priority ?? null;
+}
+
 const demoDetail = (id: string): TaskDetail => ({
   row: demoRows.find((r) => r.id === id) ?? demoRows[0],
   description:
@@ -439,6 +454,8 @@ export interface TaskRow {
   activity?: number[];
   boards?: string[];
   due?: string | null;
+  assignee?: string | null;
+  priority?: string | null;
 }
 
 export interface SyncReport {
