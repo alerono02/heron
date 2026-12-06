@@ -36,7 +36,7 @@ export default function App() {
   const [selected, setSelected] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [status, setStatus] = useState("Загрузка…");
-  const [onlyMine, setOnlyMine] = useState(true);
+  const [onlyMine, setOnlyMine] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [project, setProject] = useState<string | null>(null);
   const [jira, setJira] = useState<string | null>(null);
