@@ -222,7 +222,7 @@
 .desc {
   font-size: 13.5px;
   line-height: 1.6;
-  color: var(--t2);
+  color: var(--t1);
   max-width: 62ch;
 }
 .desc p + p {
