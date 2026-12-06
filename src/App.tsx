@@ -578,7 +578,7 @@ export default function App() {
         </div>
       </aside>
 
-      <header className="app-toolbar">
+      <header className="app-toolbar" data-tauri-drag-region>
         <div className="seg" role="tablist" aria-label="Вид">
           {(["list", "board", "matrix"] as const).map((m) => (
             <button
