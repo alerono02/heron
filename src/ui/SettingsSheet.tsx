@@ -3,9 +3,11 @@ import {
   type AuthMode,
   type ProjectConfig,
   type Settings,
+  type SyncProgress,
   clearGitlabToken,
   clearToken,
   getSettings,
+  getSyncProgress,
   gitlabTokenPresent,
   saveSettings,
   setGitlabToken,
@@ -98,6 +100,7 @@ export default function SettingsSheet({
   const [ai, setAi] = useState<Ai>(AI_DEFAULT);
   const [perms, setPerms] = useState<Perms>(PERMS_DEFAULT);
   const [notify, setNotify] = useState<Notify>(NOTIFY_DEFAULT);
+  const [syncProgress, setSyncProgress] = useState<SyncProgress | null>(null);
 
   useEffect(() => {
     getSettings()
@@ -129,6 +132,25 @@ export default function SettingsSheet({
         .catch(() => {});
     });
   }, [settings.projects]);
+
+  useEffect(() => {
+    let alive = true;
+    let timer: number | undefined;
+    const tick = async () => {
+      try {
+        const progress = await getSyncProgress();
+        if (alive) setSyncProgress(progress);
+      } catch {
+        /* вне Tauri прогресса нет */
+      }
+      if (alive) timer = window.setTimeout(tick, 700);
+    };
+    tick();
+    return () => {
+      alive = false;
+      if (timer) window.clearTimeout(timer);
+    };
+  }, []);
 
   const update = (i: number, patch: Partial<ProjectConfig>) =>
     setSettings((s) => ({
@@ -506,6 +528,32 @@ export default function SettingsSheet({
                     Обновить сейчас
                   </button>
                 </div>
+
+                {syncProgress &&
+                  (syncProgress.running || syncProgress.stage === "Ошибка") && (
+                    <div
+                      className={`sync-live${syncProgress.running ? "" : " is-error"}`}
+                      role="status"
+                      aria-live="polite"
+                    >
+                      <div className="sync-live-top">
+                        <b>{syncProgress.stage}</b>
+                        <span>{syncProgress.detail}</span>
+                      </div>
+                      {syncProgress.total > 0 && (
+                        <div className="sync-live-bar">
+                          <i
+                            style={{
+                              width: `${Math.min(
+                                100,
+                                (syncProgress.done / syncProgress.total) * 100,
+                              )}%`,
+                            }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                 <div className="set-note">
                   Цвет проекта красит ключ задачи в списке, дайджесте и шапке. Задачи приходят из Jira

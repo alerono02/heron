@@ -536,6 +536,19 @@ export const syncNow = () =>
   DEMO
     ? Promise.resolve([{ project_id: "ABC", fetched: 4, updated: 4, error: null }])
     : invoke<SyncReport[]>("sync_now");
+
+export interface SyncProgress {
+  running: boolean;
+  stage: string;
+  detail: string;
+  done: number;
+  total: number;
+}
+
+export const getSyncProgress = () =>
+  DEMO
+    ? Promise.resolve({ running: false, stage: "", detail: "", done: 0, total: 0 })
+    : invoke<SyncProgress>("sync_progress");
 export const getTask = (taskId: string) =>
   DEMO ? Promise.resolve(demoDetail(taskId)) : invoke<TaskDetail | null>("task_get", { taskId });
 

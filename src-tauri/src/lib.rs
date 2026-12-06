@@ -6,6 +6,7 @@ pub mod digest;
 pub mod git;
 pub mod tray;
 pub mod jira;
+pub mod progress;
 pub mod secrets;
 pub mod settings;
 pub mod store;
@@ -36,6 +37,7 @@ pub fn run() {
             commands::project_validate,
             commands::jira_test_connection,
             commands::sync_now,
+            commands::sync_progress,
             commands::tasks_list,
             commands::task_get,
             commands::digest_get,

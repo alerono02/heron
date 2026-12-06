@@ -120,10 +120,35 @@ fn slug(raw: &str) -> String {
 
 #[tauri::command]
 pub async fn sync_now() -> Result<Vec<SyncReport>, String> {
+    crate::progress::start();
+    let result = sync_all().await;
+    match &result {
+        Ok(reports) => crate::progress::finish(
+            format!(
+                "Обновлено {} из {} задач",
+                reports.iter().map(|r| r.updated).sum::<usize>(),
+                reports.iter().map(|r| r.fetched).sum::<usize>()
+            ),
+            reports.iter().map(|r| r.updated).sum::<usize>() as u32,
+            reports.iter().map(|r| r.fetched).sum::<usize>() as u32,
+        ),
+        Err(e) => crate::progress::fail(e.clone()),
+    }
+    result
+}
+
+#[tauri::command]
+pub fn sync_progress() -> crate::progress::SyncProgress {
+    crate::progress::snapshot()
+}
+
+async fn sync_all() -> Result<Vec<SyncReport>, String> {
     let mut settings = Settings::load().map_err(err)?;
     let mut jobs = Vec::new();
     let mut fetched: std::collections::HashMap<String, Vec<String>> =
         std::collections::HashMap::new();
+    let project_count = settings.projects.len() as u32;
+    crate::progress::set("Jira", "Запрашиваю проекты", 0, project_count);
     for project in &settings.projects {
         let key = project.project_key.trim().to_uppercase();
         if !key.is_empty() {
@@ -132,7 +157,13 @@ pub async fn sync_now() -> Result<Vec<SyncReport>, String> {
             }
         }
     }
-    for project in &mut settings.projects {
+    for (index, project) in settings.projects.iter_mut().enumerate() {
+        crate::progress::set(
+            "Jira",
+            format!("Запрос: {}", project.name),
+            index as u32,
+            project_count,
+        );
         let token = match secrets::load_token(&project.id) {
             Ok(t) => t,
             Err(e) => {
@@ -163,6 +194,7 @@ pub async fn sync_now() -> Result<Vec<SyncReport>, String> {
             result,
         });
     }
+    crate::progress::set("База", "Сохраняю задачи и комментарии", 0, 0);
     let reports = {
         let store = open_store()?;
         sync_many(&store, jobs)
@@ -180,10 +212,16 @@ pub async fn sync_now() -> Result<Vec<SyncReport>, String> {
     }
 
     // связи с кодом: сначала сеть и git без базы, потом запись
-    for project in &settings.projects {
+    for (index, project) in settings.projects.iter().enumerate() {
         if project.repos.is_empty() {
             continue;
         }
+        crate::progress::set(
+            "Git",
+            format!("Поиск кода: {}", project.name),
+            index as u32,
+            project_count,
+        );
         let keys: Vec<String> = open_store()?
             .list_tasks(TaskFilter {
                 project: Some(project.id.clone()),

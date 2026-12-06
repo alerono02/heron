@@ -118,7 +118,18 @@ pub async fn collect_for_repos(
             .collect();
         let mut source: std::collections::HashMap<String, std::path::PathBuf> =
             std::collections::HashMap::new();
-        for clone in &clones {
+        let clone_count = clones.len() as u32;
+        for (index, clone) in clones.iter().enumerate() {
+            let name = clone
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or("репозиторий");
+            crate::progress::set(
+                "Git",
+                format!("Клон {name} ({}/{clone_count})", index + 1),
+                index as u32,
+                clone_count,
+            );
             let Ok(found) = crate::git::find_refs_many(clone, keys) else {
                 continue;
             };
@@ -146,6 +157,7 @@ pub async fn collect_for_repos(
                 (provider, refs.branches.first(), source.get(&key))
             {
                 if let Some(remote) = crate::git::remote_url(path) {
+                    crate::progress::set("GitLab", format!("Проверяю MR: {branch}"), 0, 0);
                     mr = crate::git::mr::detect_mr(provider, &remote, branch, &repo.integration_branch)
                         .await
                         .unwrap_or(None);

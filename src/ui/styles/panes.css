@@ -1853,3 +1853,41 @@
   line-height: 1.4;
   color: var(--t3);
 }
+
+.sync-live {
+  margin: 4px 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  background: var(--raise);
+}
+.sync-live.is-error {
+  border-color: rgba(220, 80, 80, 0.4);
+  background: rgba(220, 80, 80, 0.08);
+}
+.sync-live-top {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--t2);
+}
+.sync-live-top b {
+  flex: none;
+  color: var(--t1);
+  font-weight: 700;
+}
+.sync-live-bar {
+  height: 3px;
+  margin-top: 8px;
+  border-radius: 3px;
+  background: var(--line2);
+  overflow: hidden;
+}
+.sync-live-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: #7c9cff;
+  transition: width 0.25s ease;
+}
