@@ -1,5 +1,17 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { type BoardInfo, type DigestItem, type ProjectConfig, type TaskRow, getDigest, getSettings, listTasks, reviewTasks, syncNow } from "./api";
+import {
+  type BoardInfo,
+  type DigestItem,
+  type ProjectConfig,
+  type SyncProgress,
+  type TaskRow,
+  getDigest,
+  getSettings,
+  getSyncProgress,
+  listTasks,
+  reviewTasks,
+  syncNow,
+} from "./api";
 import DetailPane from "./ui/DetailPane";
 import Digest from "./ui/Digest";
 import { BoardView, MatrixView } from "./ui/views";
@@ -8,6 +20,7 @@ import ListHeader from "./ui/ListHeader";
 import { nextSelection } from "./ui/selection";
 import Mark from "./ui/Mark";
 import SettingsSheet from "./ui/SettingsSheet";
+import SyncProgressPanel from "./ui/SyncProgressPanel";
 import "./ui/styles/tokens.css";
 import "./ui/styles/shell.css";
 import "./ui/styles/panes.css";
@@ -50,6 +63,9 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [showDone, setShowDone] = useState(false);
+  const [syncProgress, setSyncProgress] = useState<SyncProgress | null>(null);
+  const [syncPanelOpen, setSyncPanelOpen] = useState(false);
+  const syncPanelRef = useRef<HTMLDivElement>(null);
   const [listDetailWidth, setListDetailWidth] = useState(() => {
     if (typeof window === "undefined") return 560;
     return Math.min(620, Math.max(380, window.innerWidth - 620));
@@ -143,6 +159,41 @@ export default function App() {
       setBusy(false);
     }
   }, [load]);
+
+  useEffect(() => {
+    let alive = true;
+    let timer: number | undefined;
+    const tick = async () => {
+      try {
+        const progress = await getSyncProgress();
+        if (alive) setSyncProgress(progress);
+      } catch {
+        /* демо/без Tauri */
+      }
+      if (alive) timer = window.setTimeout(tick, 700);
+    };
+    tick();
+    return () => {
+      alive = false;
+      if (timer) window.clearTimeout(timer);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!syncPanelOpen) return;
+    const onDown = (event: MouseEvent) => {
+      if (!syncPanelRef.current?.contains(event.target as Node)) setSyncPanelOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSyncPanelOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [syncPanelOpen]);
 
   useEffect(() => {
     load().catch((e) => setStatus(messageOf(e)));
@@ -376,6 +427,19 @@ export default function App() {
     return () => window.removeEventListener("resize", onResize);
   }, [clampDetailWidth]);
 
+  const syncTone = syncProgress?.running
+    ? "running"
+    : syncProgress?.stage === "Ошибка" || syncProgress?.stage === "Готово с ошибкой"
+      ? "error"
+      : syncProgress?.stage === "Готово"
+        ? "done"
+        : "idle";
+  const syncLabel = syncProgress?.running
+    ? "Синхронизация…"
+    : syncTone === "error"
+      ? "Ошибка синхронизации"
+      : "Синхронизация";
+
   return (
     <div
       className={`app mode-${mode} ${collapsed ? "collapsed" : ""}`}
@@ -397,56 +461,6 @@ export default function App() {
           {!collapsed && <span>Heron</span>}
         </div>
 
-        <button className="primary-action" onClick={sync} disabled={busy} title="Синхронизировать">
-          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path
-              d="M13 8a5 5 0 1 1-1.6-3.7M13 2.6V5.2h-2.6"
-              stroke="currentColor"
-              strokeWidth="1.4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          {!collapsed && <span>{busy ? "Синхронизация…" : "Синхронизировать"}</span>}
-        </button>
-
-        <nav className="side-nav">
-          <button
-            className={`nav-item toggle ${onlyMine ? "on" : ""}`}
-            onClick={() => setOnlyMine((v) => !v)}
-            title={onlyMine ? "Показать задачи всех исполнителей" : "Показать только мои задачи"}
-            aria-pressed={onlyMine}
-          >
-            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path
-                d="M2.5 5.2l1.8 1.8L8 3.4M2.5 11.2l1.8 1.8L8 9.4M9.6 6h4M9.6 12h4"
-                stroke="currentColor"
-                strokeWidth="1.3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            {!collapsed && <span>Только мои</span>}
-          </button>
-          <button
-            className={`nav-item toggle ${showDone ? "on" : ""}`}
-            onClick={() => setShowDone((v) => !v)}
-            title={showDone ? "Скрыть закрытые задачи" : "Показать закрытые задачи"}
-            aria-pressed={showDone}
-          >
-            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path
-                d="M2 8s2.2-4 6-4 6 4 6 4-2.2 4-6 4-6-4-6-4Z"
-                stroke="currentColor"
-                strokeWidth="1.3"
-                strokeLinejoin="round"
-              />
-              <circle cx="8" cy="8" r="1.8" stroke="currentColor" strokeWidth="1.3" />
-            </svg>
-            {!collapsed && <span>{showDone ? "Скрыть готовые" : "Показать готовые"}</span>}
-            {!collapsed && <span className="count">{doneCount}</span>}
-          </button>
-        </nav>
 
         {!collapsed && (
           <div className="side-section">
@@ -544,8 +558,60 @@ export default function App() {
           </div>
         )}
 
-        <div className="side-foot">
-          <button className="nav-item" onClick={() => setSettingsOpen(true)} title="Настройки">
+        <div className="side-toolbar">
+          <button
+            className={`sync-state ${syncTone}`}
+            onClick={() => setSyncPanelOpen((v) => !v)}
+            title={syncProgress?.detail || syncLabel}
+            aria-expanded={syncPanelOpen}
+            aria-label={syncLabel}
+          >
+            <span className={`sync-dot ${syncTone}`} aria-hidden="true" />
+            {!collapsed && <span className="sync-state-label">{syncLabel}</span>}
+          </button>
+          <div className="side-toolbar-toggles">
+            <button
+              className={`toolbar-toggle ${onlyMine ? "on" : ""}`}
+              onClick={() => setOnlyMine((v) => !v)}
+              title={onlyMine ? "Показать задачи всех исполнителей" : "Показать только мои задачи"}
+              aria-pressed={onlyMine}
+            >
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path
+                  d="M2.5 5.2l1.8 1.8L8 3.4M2.5 11.2l1.8 1.8L8 9.4M9.6 6h4M9.6 12h4"
+                  stroke="currentColor"
+                  strokeWidth="1.3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              {!collapsed && <span>Мои</span>}
+            </button>
+            <button
+              className={`toolbar-toggle ${showDone ? "on" : ""}`}
+              onClick={() => setShowDone((v) => !v)}
+              title={showDone ? "Скрыть закрытые задачи" : "Показать закрытые задачи"}
+              aria-pressed={showDone}
+            >
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path
+                  d="M2 8s2.2-4 6-4 6 4 6 4-2.2 4-6 4-6-4-6-4Z"
+                  stroke="currentColor"
+                  strokeWidth="1.3"
+                  strokeLinejoin="round"
+                />
+                <circle cx="8" cy="8" r="1.8" stroke="currentColor" strokeWidth="1.3" />
+              </svg>
+              {!collapsed && <span>Закрытые</span>}
+              {!collapsed && doneCount > 0 && <span className="toolbar-count">{doneCount}</span>}
+            </button>
+          </div>
+          <button
+            className="icon-btn side-settings"
+            onClick={() => setSettingsOpen(true)}
+            title="Настройки"
+            aria-label="Настройки"
+          >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.8" />
               <path
@@ -556,10 +622,31 @@ export default function App() {
                 strokeLinejoin="round"
               />
             </svg>
-            {!collapsed && <span>Настройки</span>}
           </button>
-          {!collapsed && status && <div className="sync-status">{status}</div>}
         </div>
+
+        {syncPanelOpen && (
+          <div className="sync-pop" ref={syncPanelRef} role="dialog" aria-label="Синхронизация">
+            <div className="sync-pop-head">
+              <span>Синхронизация</span>
+              <button onClick={() => setSyncPanelOpen(false)} aria-label="Закрыть">
+                ×
+              </button>
+            </div>
+            {syncProgress && syncProgress.steps.length > 0 ? (
+              <SyncProgressPanel progress={syncProgress} />
+            ) : (
+              <div className="sync-pop-empty">{status || "Пока не было синхронизации."}</div>
+            )}
+            <button
+              className="btn primary sync-pop-action"
+              onClick={sync}
+              disabled={busy}
+            >
+              {busy ? "Синхронизация…" : "Синхронизировать"}
+            </button>
+          </div>
+        )}
       </aside>
 
       <header className="app-toolbar">
