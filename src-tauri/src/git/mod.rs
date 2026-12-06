@@ -80,8 +80,8 @@ pub fn find_refs(repo: &PathBuf, key: &str) -> Result<Refs> {
 }
 
 /// Один проход по репозиторию сразу для всех ключей задач.
-/// Сначала читаем ветки, затем одним `git log` с несколькими `--grep`
-/// ищем коммиты, в конце добавляем верхушки найденных веток.
+/// Ветки и их верхушки читаются одним `for-each-ref`, коммиты — одним
+/// `git log` с общим regex по ключам. Это важно: задач могут быть сотни.
 pub fn find_refs_many(
     repo: &Path,
     keys: &[String],
@@ -94,77 +94,87 @@ pub fn find_refs_many(
         .map(|key| (key.clone(), Refs::default()))
         .collect();
 
-    let refs_out = git(repo, &["for-each-ref", "--format=%(refname:short)", "refs/heads"])?;
-    let branches: Vec<String> = refs_out
-        .lines()
-        .map(|l| l.trim().to_string())
-        .filter(|l| !l.is_empty())
-        .collect();
-    for branch in &branches {
+    let refs_out = git(
+        repo,
+        &[
+            "for-each-ref",
+            "--format=%(refname:short)%09%(objectname)%09%(contents:subject)%09%(authordate:iso-strict)",
+            "refs/heads",
+        ],
+    )?;
+    for line in refs_out.lines().filter(|l| !l.trim().is_empty()) {
+        let mut parts = line.splitn(4, '\t');
+        let (Some(branch), Some(sha), Some(subject), Some(date)) =
+            (parts.next(), parts.next(), parts.next(), parts.next())
+        else {
+            continue;
+        };
         for key in keys {
-            if branch.contains(key) {
-                if let Some(refs) = out.get_mut(key) {
-                    refs.branches.push(branch.clone());
-                }
+            if !branch.contains(key) {
+                continue;
             }
-        }
-    }
-
-    if !keys.is_empty() {
-        let mut args = vec![
-            "log".to_string(),
-            "--all".to_string(),
-            "--format=%H%x09%s%x09%aI".to_string(),
-            "-n".to_string(),
-            "200".to_string(),
-        ];
-        for key in keys {
-            args.push(format!("--grep={key}"));
-        }
-        let borrowed: Vec<&str> = args.iter().map(String::as_str).collect();
-        let log_out = git(repo, &borrowed)?;
-        for line in log_out.lines().filter(|l| !l.trim().is_empty()) {
-            let mut parts = line.splitn(3, '\t');
-            let (Some(sha), Some(msg), Some(date)) = (parts.next(), parts.next(), parts.next()) else {
-                continue;
-            };
-            for key in keys {
-                if msg.contains(key) {
-                    if let Some(refs) = out.get_mut(key) {
-                        if !refs.commits.iter().any(|c| c.sha == sha) {
-                            refs.commits.push(Commit {
-                                sha: sha.to_string(),
-                                msg: msg.to_string(),
-                                date: date.to_string(),
-                            });
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    for key in keys {
-        let Some(refs) = out.get_mut(key) else { continue };
-        let branches = refs.branches.clone();
-        for branch in branches {
-            let Ok(tip) = git(repo, &["log", "-1", "--format=%H%x09%s%x09%aI", &branch]) else {
-                continue;
-            };
-            let line = tip.trim();
-            let mut parts = line.splitn(3, '\t');
-            let (Some(sha), Some(msg), Some(date)) = (parts.next(), parts.next(), parts.next()) else {
-                continue;
-            };
+            let Some(refs) = out.get_mut(key) else { continue };
+            refs.branches.push(branch.to_string());
             if !refs.commits.iter().any(|c| c.sha == sha) {
                 refs.commits.push(Commit {
                     sha: sha.to_string(),
-                    msg: msg.to_string(),
+                    msg: subject.to_string(),
                     date: date.to_string(),
                 });
             }
         }
     }
 
+    if !keys.is_empty() {
+        let pattern = keys
+            .iter()
+            .map(|key| escape_git_regex(key))
+            .collect::<Vec<_>>()
+            .join("|");
+        let grep = format!("--grep=({pattern})");
+        let log_out = git(
+            repo,
+            &[
+                "log",
+                "--all",
+                "--extended-regexp",
+                &grep,
+                "--format=%H%x09%s%x09%aI",
+                "-n",
+                "500",
+            ],
+        )?;
+        for line in log_out.lines().filter(|l| !l.trim().is_empty()) {
+            let mut parts = line.splitn(3, '\t');
+            let (Some(sha), Some(msg), Some(date)) = (parts.next(), parts.next(), parts.next()) else {
+                continue;
+            };
+            for key in keys {
+                if !msg.contains(key) {
+                    continue;
+                }
+                let Some(refs) = out.get_mut(key) else { continue };
+                if !refs.commits.iter().any(|c| c.sha == sha) {
+                    refs.commits.push(Commit {
+                        sha: sha.to_string(),
+                        msg: msg.to_string(),
+                        date: date.to_string(),
+                    });
+                }
+            }
+        }
+    }
+
     Ok(out)
+}
+
+fn escape_git_regex(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    for ch in raw.chars() {
+        if matches!(ch, '\\' | '.' | '^' | '$' | '|' | '?' | '*' | '+' | '(' | ')' | '[' | ']' | '{' | '}') {
+            out.push('\\');
+        }
+        out.push(ch);
+    }
+    out
 }

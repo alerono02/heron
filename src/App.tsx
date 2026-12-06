@@ -414,7 +414,7 @@ export default function App() {
           <button
             className={`nav-item toggle ${onlyMine ? "on" : ""}`}
             onClick={() => setOnlyMine((v) => !v)}
-            title="Только мои задачи"
+            title={onlyMine ? "Показать задачи всех исполнителей" : "Показать только мои задачи"}
             aria-pressed={onlyMine}
           >
             <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
