@@ -39,6 +39,7 @@ pub fn run() {
             commands::sync_now,
             commands::sync_progress,
             commands::tasks_list,
+            commands::task_attachments,
             commands::task_get,
             commands::digest_get,
             commands::boards_discover,

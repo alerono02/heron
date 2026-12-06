@@ -2010,3 +2010,100 @@ body.popover-mode #root {
     transform: rotate(360deg);
   }
 }
+
+.section-h {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 16px 0 8px;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--t3);
+  font-weight: 600;
+}
+.section-h span {
+  letter-spacing: 0;
+  font-weight: 500;
+  color: var(--t4);
+}
+.desc,
+.desc-body {
+  color: var(--t1);
+}
+.attachments {
+  margin-top: 18px;
+}
+.attach-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.attach-card {
+  width: 126px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  background: var(--raise);
+  text-align: left;
+}
+.attach-card:hover {
+  border-color: var(--t3);
+}
+.attach-card img {
+  display: block;
+  width: 100%;
+  height: 86px;
+  object-fit: cover;
+}
+.attach-card span {
+  display: block;
+  padding: 5px 7px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  color: var(--t2);
+}
+.attach-file {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 220px;
+  padding: 6px 9px;
+  border: 1px solid var(--line2);
+  border-radius: 7px;
+  background: var(--raise);
+  font-size: 10.5px;
+  color: var(--t3);
+}
+.attach-file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--t1);
+}
+.attach-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 32px;
+  background: rgba(8, 8, 12, 0.88);
+  cursor: zoom-out;
+}
+.attach-lightbox img {
+  max-width: 92vw;
+  max-height: 82vh;
+  object-fit: contain;
+  border-radius: 8px;
+}
+.attach-lightbox span {
+  font-size: 12px;
+  color: var(--t2);
+}

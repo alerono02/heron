@@ -574,6 +574,18 @@ export const getSyncProgress = () =>
 export const getTask = (taskId: string) =>
   DEMO ? Promise.resolve(demoDetail(taskId)) : invoke<TaskDetail | null>("task_get", { taskId });
 
+export interface TaskAttachment {
+  filename: string;
+  mime_type: string;
+  size: number;
+  data_url: string | null;
+}
+
+export const getTaskAttachments = (taskId: string) =>
+  DEMO
+    ? Promise.resolve<TaskAttachment[]>([])
+    : invoke<TaskAttachment[]>("task_attachments", { taskId });
+
 export interface Transition {
   id: string;
   name: string;

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  type TaskAttachment,
   type TaskDetail,
   type Transition,
   getTask,
+  getTaskAttachments,
   taskTransition,
   taskTransitions,
 } from "../api";
@@ -69,6 +71,12 @@ function formatFieldValue(raw: string): string {
   return value;
 }
 
+function formatBytes(size: number): string {
+  if (size < 1024) return `${size} Б`;
+  if (size < 1024 * 1024) return `${Math.round(size / 1024)} КБ`;
+  return `${(size / (1024 * 1024)).toFixed(1)} МБ`;
+}
+
 function isNoiseFieldValue(value: string): boolean {
   const v = value.trim();
   if (javaObjectName(v)) return false;
@@ -103,6 +111,9 @@ export default function DetailPane({
   const [transitions, setTransitions] = useState<Transition[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [attachments, setAttachments] = useState<TaskAttachment[]>([]);
+  const [attachmentsLoading, setAttachmentsLoading] = useState(false);
+  const [preview, setPreview] = useState<TaskAttachment | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const reload = useCallback(() => {
@@ -117,9 +128,33 @@ export default function DetailPane({
   }, [taskId]);
 
   useEffect(() => {
+    if (!taskId) {
+      setAttachments([]);
+      return;
+    }
+    let alive = true;
+    setAttachments([]);
+    setAttachmentsLoading(true);
+    getTaskAttachments(taskId)
+      .then((list) => {
+        if (alive) setAttachments(list);
+      })
+      .catch(() => {
+        if (alive) setAttachments([]);
+      })
+      .finally(() => {
+        if (alive) setAttachmentsLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [taskId]);
+
+  useEffect(() => {
     setDetail(null);
     setExpanded(false);
     setMenuOpen(false);
+    setPreview(null);
     reload();
   }, [reload]);
 
@@ -363,14 +398,49 @@ export default function DetailPane({
         <div className="d-cols">
         <div className="d-main">
           {blocks.length > 0 && (
-            <div className={`desc ${long && !expanded ? "clamped" : ""}`}>
-              <Description blocks={blocks} onOpenTask={onOpenTask} epicColors={epicColors} />
-            </div>
+            <>
+              <div className="section-h">Описание</div>
+              <div className={`desc ${long && !expanded ? "clamped" : ""}`}>
+                <Description blocks={blocks} onOpenTask={onOpenTask} epicColors={epicColors} />
+              </div>
+            </>
           )}
           {long && !expanded && (
             <button className="more-btn" onClick={() => setExpanded(true)}>
               Показать полностью
             </button>
+          )}
+          {(attachmentsLoading || attachments.length > 0) && (
+            <div className="attachments">
+              <div className="section-h">
+                Вложения
+                {attachments.length > 0 && <span>{attachments.length}</span>}
+              </div>
+              {attachmentsLoading ? (
+                <div className="codewrap-empty">Загружаю вложения…</div>
+              ) : (
+                <div className="attach-grid">
+                  {attachments.map((file) =>
+                    file.data_url ? (
+                      <button
+                        className="attach-card"
+                        key={file.filename}
+                        onClick={() => setPreview(file)}
+                        title={`${file.filename} · ${formatBytes(file.size)}`}
+                      >
+                        <img src={file.data_url} alt={file.filename} />
+                        <span>{file.filename}</span>
+                      </button>
+                    ) : (
+                      <div className="attach-file" key={file.filename}>
+                        <span className="attach-file-name">{file.filename}</span>
+                        <span>{formatBytes(file.size)}</span>
+                      </div>
+                    ),
+                  )}
+                </div>
+              )}
+            </div>
           )}
           <div className="codewrap">
             <div className="h">
@@ -441,6 +511,13 @@ export default function DetailPane({
 
         </div>
       </div>
+
+      {preview?.data_url && (
+        <div className="attach-lightbox" onClick={() => setPreview(null)} role="dialog" aria-label={preview.filename}>
+          <img src={preview.data_url} alt={preview.filename} />
+          <span>{preview.filename}</span>
+        </div>
+      )}
 
       <div className="ask-bar">
         <div className="ask-q">Спросить по задаче</div>

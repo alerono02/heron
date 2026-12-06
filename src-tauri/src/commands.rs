@@ -1,3 +1,4 @@
+use base64::Engine;
 use crate::jira::{BoardRef, JiraClient};
 use crate::store::{Store, TaskDetail, TaskFilter, TaskRow};
 use crate::sync::{sync_many, Job, SyncReport, ISSUE_FIELDS};
@@ -280,6 +281,62 @@ async fn sync_all() -> Result<Vec<SyncReport>, String> {
     }
 
     Ok(reports)
+}
+
+#[derive(serde::Serialize)]
+pub struct AttachmentView {
+    pub filename: String,
+    pub mime_type: String,
+    pub size: u64,
+    pub data_url: Option<String>,
+}
+
+#[tauri::command]
+pub async fn task_attachments(task_id: String) -> Result<Vec<AttachmentView>, String> {
+    let store = open_store()?;
+    let detail = store
+        .get_task(&task_id)
+        .map_err(err)?
+        .ok_or_else(|| "Задача не найдена".to_string())?;
+    let settings = Settings::load().map_err(err)?;
+    let project = settings
+        .projects
+        .iter()
+        .find(|p| p.id == detail.row.project_id)
+        .ok_or_else(|| "Проект не найден в настройках".to_string())?;
+    let token = secrets::load_token(&project.id).map_err(err)?;
+    let client = JiraClient::new(project, token);
+    let attachments = client
+        .attachments(&detail.row.key)
+        .await
+        .map_err(err)?;
+    let mut budget = 20 * 1024 * 1024usize;
+    let mut out = Vec::new();
+    for attachment in attachments.into_iter().take(20) {
+        let mut data_url = None;
+        if attachment.mime_type.starts_with("image/")
+            && attachment.size as usize <= 15 * 1024 * 1024
+            && budget > 0
+        {
+            if let Ok(bytes) = client.attachment_bytes(&attachment.content).await {
+                if bytes.len() <= budget {
+                    budget -= bytes.len();
+                    data_url = Some(format!(
+                        "data:{};base64,{}",
+                        attachment.mime_type,
+                        base64::engine::general_purpose::STANDARD.encode(bytes)
+                    ));
+                }
+            }
+        }
+        out.push(AttachmentView {
+            filename: attachment.filename,
+            mime_type: attachment.mime_type,
+            size: attachment.size,
+            data_url,
+        });
+    }
+    Ok(out)
 }
 
 #[tauri::command]

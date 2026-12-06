@@ -105,6 +105,14 @@ pub struct JiraIssue {
     pub comments: Vec<Comment>,
 }
 
+#[derive(Debug, Clone)]
+pub struct Attachment {
+    pub filename: String,
+    pub mime_type: String,
+    pub size: u64,
+    pub content: String,
+}
+
 pub struct JiraClient {
     base_url: String,
     api: &'static str,
@@ -203,6 +211,57 @@ impl JiraClient {
             }
         }
         Ok(out)
+    }
+
+    pub async fn attachments(&self, key: &str) -> Result<Vec<Attachment>> {
+        let v = self
+            .get_json(&format!("issue/{key}?fields=attachment"))
+            .await?;
+        let list = v
+            .get("fields")
+            .and_then(|f| f.get("attachment"))
+            .and_then(|a| a.as_array())
+            .cloned()
+            .unwrap_or_default();
+        Ok(list
+            .iter()
+            .filter_map(|a| {
+                Some(Attachment {
+                    filename: a.get("filename")?.as_str()?.to_string(),
+                    mime_type: a
+                        .get("mimeType")
+                        .and_then(|m| m.as_str())
+                        .unwrap_or("application/octet-stream")
+                        .to_string(),
+                    size: a.get("size").and_then(|s| s.as_u64()).unwrap_or(0),
+                    content: a.get("content")?.as_str()?.to_string(),
+                })
+            })
+            .collect())
+    }
+
+    pub async fn attachment_bytes(&self, url: &str) -> Result<Vec<u8>> {
+        if !url.starts_with(self.base_url.trim_end_matches('/')) {
+            return Err(JiraError::Network("недопустимый адрес вложения".into()));
+        }
+        let resp = self
+            .http
+            .get(url)
+            .header("Authorization", &self.auth)
+            .send()
+            .await
+            .map_err(|e| JiraError::Network(e.to_string()))?;
+        if !resp.status().is_success() {
+            return Err(JiraError::Http {
+                status: resp.status().as_u16(),
+                message: "не удалось скачать вложение".into(),
+            });
+        }
+        let bytes = resp
+            .bytes()
+            .await
+            .map_err(|e| JiraError::Network(e.to_string()))?;
+        Ok(bytes.to_vec())
     }
 
     pub async fn issue(&self, key: &str) -> Result<JiraIssue> {
