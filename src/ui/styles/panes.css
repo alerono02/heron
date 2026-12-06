@@ -2220,3 +2220,20 @@ body.popover-mode #root {
 .desc-table td:last-child {
   border-right: 0;
 }
+
+.inline-task {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #9fbfff;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.inline-task:hover {
+  color: #c7d8ff;
+  text-decoration-style: solid;
+}

@@ -27,6 +27,38 @@ function issueKeyFromHref(href?: string): string | null {
   }
 }
 
+function linkifyTasks(
+  text: string,
+  onOpenTask?: (key: string) => void,
+  epicColors?: Record<string, string>,
+): ReactNode {
+  if (!onOpenTask) return text;
+  const pattern = /\{?([A-Z][A-Z0-9_]+)\}-(\d+)/g;
+  const parts: ReactNode[] = [];
+  let last = 0;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(text)) !== null) {
+    if (match.index > last) parts.push(text.slice(last, match.index));
+    const key = `${match[1]}-${match[2]}`;
+    const color = epicColors?.[key];
+    parts.push(
+      <button
+        type="button"
+        className="inline-task"
+        key={`${key}-${match.index}`}
+        style={color ? { color } : undefined}
+        onClick={() => onOpenTask(key)}
+      >
+        {key}
+      </button>,
+    );
+    last = match.index + match[0].length;
+  }
+  if (last === 0) return text;
+  if (last < text.length) parts.push(text.slice(last));
+  return <>{parts}</>;
+}
+
 function Span({
   span,
   onOpenTask,
@@ -37,7 +69,7 @@ function Span({
   epicColors?: Record<string, string>;
 }) {
   if (span.text === "\n") return <br />;
-  let node: ReactNode = span.text;
+  let node: ReactNode = linkifyTasks(span.text, onOpenTask, epicColors);
   const marks = span.marks ?? [];
   if (marks.includes("code")) node = <code>{node}</code>;
   if (marks.includes("strong")) node = <strong>{node}</strong>;
