@@ -148,3 +148,16 @@ fn empty_bullet_marker_does_not_loop_forever() {
     assert!(!blocks.is_empty());
     assert!(matches!(blocks.last(), Some(Block::Paragraph { .. })));
 }
+
+#[test]
+fn wiki_table_becomes_structured_table() {
+    let blocks = blocks_from_wiki("|A|B|\n|1|2|");
+    let Block::Table { headers, rows } = &blocks[0] else {
+        panic!("ожидалась таблица: {:?}", blocks);
+    };
+    assert_eq!(headers.len(), 2);
+    assert_eq!(headers[0][0].text, "A");
+    assert_eq!(headers[1][0].text, "B");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0][0][0].text, "1");
+}

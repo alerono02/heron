@@ -78,6 +78,10 @@ pub enum Block {
     Quote {
         blocks: Vec<Block>,
     },
+    Table {
+        headers: Vec<Vec<Span>>,
+        rows: Vec<Vec<Vec<Span>>>,
+    },
     Rule,
 }
 
@@ -887,6 +891,28 @@ pub fn blocks_from_wiki(text: &str) -> Vec<Block> {
             continue;
         }
 
+        if trimmed.starts_with('|') {
+            let mut headers: Vec<Vec<Span>> = Vec::new();
+            let mut rows: Vec<Vec<Vec<Span>>> = Vec::new();
+            while i < lines.len() {
+                let line = lines[i].trim();
+                if !line.starts_with('|') {
+                    break;
+                }
+                if line.starts_with("||") {
+                    headers = table_cells(line, "||");
+                } else {
+                    rows.push(table_cells(line, "|"));
+                }
+                i += 1;
+            }
+            if headers.is_empty() && !rows.is_empty() {
+                headers = rows.remove(0);
+            }
+            blocks.push(Block::Table { headers, rows });
+            continue;
+        }
+
         let mut paragraph = Vec::new();
         while i < lines.len() {
             let next = lines[i].trim_start();
@@ -940,12 +966,41 @@ fn wiki_ordered(line: &str) -> Option<&str> {
     }
 }
 
+fn table_cells(line: &str, marker: &str) -> Vec<Vec<Span>> {
+    let body = line.strip_prefix(marker).unwrap_or(line);
+    let body = body.strip_suffix(marker).unwrap_or(body);
+    let cells: Vec<String> = if marker == "||" {
+        body.split("||").map(str::to_string).collect()
+    } else {
+        let mut cells: Vec<String> = vec![String::new()];
+        let mut escaped = false;
+        for ch in body.chars() {
+            if escaped {
+                cells.last_mut().unwrap().push(ch);
+                escaped = false;
+            } else if ch == '\\' {
+                escaped = true;
+            } else if ch == '|' {
+                cells.push(String::new());
+            } else {
+                cells.last_mut().unwrap().push(ch);
+            }
+        }
+        cells
+    };
+    cells
+        .iter()
+        .map(|cell| inline_wiki(cell.trim()))
+        .collect()
+}
+
 fn is_wiki_block_start(line: &str) -> bool {
     wiki_heading_level(line).is_some()
         || line.starts_with("{code")
         || line == "----"
         || line.starts_with("bq. ")
         || line.starts_with("> ")
+        || line.starts_with('|')
         || wiki_bullet(line).is_some()
         || wiki_ordered(line).is_some()
 }

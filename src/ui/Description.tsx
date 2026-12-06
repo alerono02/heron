@@ -133,6 +133,43 @@ function Blocks({
               </Tag>
             );
           }
+          case "table":
+            return (
+              <div className="desc-table-wrap" key={i}>
+                <table className="desc-table">
+                  {block.headers.length > 0 && (
+                    <thead>
+                      <tr>
+                        {block.headers.map((cell, j) => (
+                          <th key={j}>
+                            <Inline
+                              spans={cell}
+                              onOpenTask={onOpenTask}
+                              epicColors={epicColors}
+                            />
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                  )}
+                  <tbody>
+                    {block.rows.map((row, r) => (
+                      <tr key={r}>
+                        {row.map((cell, c) => (
+                          <td key={c}>
+                            <Inline
+                              spans={cell}
+                              onOpenTask={onOpenTask}
+                              epicColors={epicColors}
+                            />
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            );
           case "code_block":
             return (
               <pre key={i} className="desc-code">
@@ -172,6 +209,14 @@ export function blocksText(blocks: DescriptionBlock[]): string {
         break;
       case "quote":
         out += blocksText(block.blocks);
+        break;
+      case "table":
+        for (const cell of block.headers) out += cell.map((s) => s.text).join(" ") + "\t";
+        out += "\n";
+        for (const row of block.rows) {
+          for (const cell of row) out += cell.map((s) => s.text).join(" ") + "\t";
+          out += "\n";
+        }
         break;
       case "rule":
         break;

@@ -2184,3 +2184,39 @@ body.popover-mode #root {
 .commits-more {
   margin-top: 6px;
 }
+
+.desc-table-wrap {
+  max-width: 100%;
+  margin: 10px 0;
+  overflow-x: auto;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+}
+.desc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.desc-table th,
+.desc-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--line2);
+  border-right: 1px solid var(--line2);
+  text-align: left;
+  vertical-align: top;
+}
+.desc-table th {
+  background: var(--raise);
+  color: var(--t1);
+  font-weight: 700;
+}
+.desc-table td {
+  color: var(--t1);
+}
+.desc-table tr:last-child td {
+  border-bottom: 0;
+}
+.desc-table th:last-child,
+.desc-table td:last-child {
+  border-right: 0;
+}

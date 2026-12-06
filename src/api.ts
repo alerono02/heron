@@ -487,6 +487,7 @@ export type DescriptionBlock =
   | { type: "list"; ordered: boolean; items: DescriptionListItem[] }
   | { type: "code_block"; language: string | null; text: string }
   | { type: "quote"; blocks: DescriptionBlock[] }
+  | { type: "table"; headers: TextSpan[][]; rows: TextSpan[][][] }
   | { type: "rule" };
 
 export interface TaskLink {
