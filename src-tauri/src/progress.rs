@@ -6,6 +6,7 @@ pub struct SyncStep {
     pub id: String,
     pub label: String,
     pub status: String,
+    pub logs: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Default)]
@@ -33,6 +34,7 @@ fn fresh_steps() -> Vec<SyncStep> {
             id: (*id).into(),
             label: (*label).into(),
             status: "queued".into(),
+            logs: Vec::new(),
         })
         .collect()
 }
@@ -61,13 +63,20 @@ pub fn start() {
 
 pub fn step(id: &str, detail: impl Into<String>, done: u32, total: u32) {
     let Some(idx) = index_of(id) else { return };
+    let detail = detail.into();
     if let Ok(mut p) = state().lock() {
         p.running = true;
         p.stage = STEPS[idx].1.into();
-        p.detail = detail.into();
+        p.detail = detail.clone();
         p.done = done;
         p.total = total;
         for (i, step) in p.steps.iter_mut().enumerate() {
+            if i == idx {
+                step.logs.push(detail.clone());
+                if step.logs.len() > 20 {
+                    step.logs.remove(0);
+                }
+            }
             step.status = if i < idx {
                 if step.status == "failed" { "failed".into() } else { "done".into() }
             } else if i == idx {
@@ -96,23 +105,27 @@ pub fn finish(detail: impl Into<String>, done: u32, total: u32) {
 }
 
 pub fn mark_failed(id: &str, detail: impl Into<String>) {
+    let detail = detail.into();
     if let Ok(mut p) = state().lock() {
         if let Some(step) = p.steps.iter_mut().find(|step| step.id == id) {
             step.status = "failed".into();
+            step.logs.push(format!("Ошибка: {detail}"));
         }
         p.stage = "Ошибка".into();
-        p.detail = detail.into();
+        p.detail = detail;
     }
 }
 
 pub fn fail(detail: impl Into<String>) {
+    let detail = detail.into();
     if let Ok(mut p) = state().lock() {
         p.running = false;
         p.stage = "Ошибка".into();
-        p.detail = detail.into();
+        p.detail = detail.clone();
         for step in &mut p.steps {
             if step.status == "running" {
                 step.status = "failed".into();
+                step.logs.push(format!("Ошибка: {detail}"));
             }
         }
     }

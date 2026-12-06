@@ -541,6 +541,7 @@ export interface SyncStep {
   id: string;
   label: string;
   status: "queued" | "running" | "done" | "failed";
+  logs: string[];
 }
 
 export interface SyncProgress {

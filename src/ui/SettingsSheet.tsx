@@ -126,6 +126,7 @@ export default function SettingsSheet({
   const [perms, setPerms] = useState<Perms>(PERMS_DEFAULT);
   const [notify, setNotify] = useState<Notify>(NOTIFY_DEFAULT);
   const [syncProgress, setSyncProgress] = useState<SyncProgress | null>(null);
+  const [openStep, setOpenStep] = useState<string | null>(null);
 
   useEffect(() => {
     getSettings()
@@ -584,12 +585,49 @@ export default function SettingsSheet({
                       )}
                       {(syncProgress.steps ?? []).length > 0 && (
                         <ul className="sync-steps">
-                          {syncProgress.steps.map((step) => (
-                            <li className={`sync-step ${step.status}`} key={step.id}>
-                              <StepIcon status={step.status} />
-                              <span>{step.label}</span>
-                            </li>
-                          ))}
+                          {syncProgress.steps.map((step) => {
+                            const logs = step.logs ?? [];
+                            const open = openStep === step.id;
+                            return (
+                              <li className={`sync-step ${step.status}`} key={step.id}>
+                                <button
+                                  type="button"
+                                  className="sync-step-head"
+                                  disabled={logs.length === 0}
+                                  aria-expanded={open}
+                                  onClick={() => setOpenStep(open ? null : step.id)}
+                                >
+                                  <StepIcon status={step.status} />
+                                  <span className="sync-step-label">{step.label}</span>
+                                  {logs.length > 0 && (
+                                    <svg
+                                      className={`sync-step-chevron${open ? " open" : ""}`}
+                                      width="10"
+                                      height="10"
+                                      viewBox="0 0 10 10"
+                                      aria-hidden="true"
+                                    >
+                                      <path
+                                        d="m3 2 3 3-3 3"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="1.2"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                      />
+                                    </svg>
+                                  )}
+                                </button>
+                                {open && logs.length > 0 && (
+                                  <ul className="sync-logs">
+                                    {logs.map((line, index) => (
+                                      <li key={`${step.id}-${index}`}>{line}</li>
+                                    ))}
+                                  </ul>
+                                )}
+                              </li>
+                            );
+                          })}
                         </ul>
                       )}
                     </div>

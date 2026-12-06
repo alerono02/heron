@@ -1927,11 +1927,49 @@ body.popover-mode #root {
   gap: 6px;
 }
 .sync-step {
+  font-size: 12px;
+  color: var(--t3);
+}
+.sync-step-head {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.sync-step-head:disabled {
+  cursor: default;
+}
+.sync-step-label {
+  min-width: 0;
+}
+.sync-step-chevron {
+  margin-left: auto;
+  color: var(--t4);
+  transition: transform 0.15s ease;
+}
+.sync-step-chevron.open {
+  transform: rotate(90deg);
+}
+.sync-logs {
+  list-style: none;
+  margin: 5px 0 0 22px;
+  padding: 0 0 0 10px;
+  border-left: 1px solid var(--line2);
+  display: grid;
+  gap: 3px;
+}
+.sync-logs li {
   color: var(--t3);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 10.5px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 .sync-step.running {
   color: var(--t1);
