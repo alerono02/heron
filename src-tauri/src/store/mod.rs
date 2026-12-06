@@ -348,6 +348,25 @@ impl Store {
         Ok(rows)
     }
 
+    /// Оставляет в базе только задачи указанного Jira-проекта.
+    pub fn prune_other_jira_projects(&self, project_id: &str, keep_key: &str) -> Result<()> {
+        let keep: Vec<String> = {
+            let mut stmt = self
+                .conn
+                .prepare("SELECT jira_key FROM task WHERE project_id = ?1 AND jira_project = ?2")?;
+            let rows = stmt.query_map(params![project_id, keep_key], |r| r.get(0))?;
+            let mut keys = Vec::new();
+            for row in rows {
+                keys.push(row?);
+            }
+            keys
+        };
+        if keep.is_empty() {
+            return Ok(());
+        }
+        self.prune_tasks(project_id, &keep)
+    }
+
     /// Удаляет задачи проекта, которых больше нет в выборке Jira.
     /// Используется, когда у проекта задан конкретный код.
     pub fn prune_tasks(&self, project_id: &str, keep: &[String]) -> Result<()> {

@@ -372,3 +372,18 @@ fn prune_removes_tasks_outside_project_code() {
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].key, "ABC-1");
 }
+
+#[test]
+fn prune_other_jira_projects_keeps_only_code() {
+    let s = Store::open_in_memory().unwrap();
+    let mut plavno = issue("PLAVNO-1", "To Do", "todo");
+    plavno.project_key = "PLAVNO".into();
+    let mut ph = issue("PH-1", "To Do", "todo");
+    ph.project_key = "PH".into();
+    s.upsert_task("plavno", &plavno, true).unwrap();
+    s.upsert_task("plavno", &ph, true).unwrap();
+    s.prune_other_jira_projects("plavno", "PLAVNO").unwrap();
+    let rows = s.list_tasks(TaskFilter::default()).unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].key, "PLAVNO-1");
+}

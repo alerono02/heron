@@ -16,7 +16,18 @@ pub fn settings_get() -> Result<Settings, String> {
 
 #[tauri::command]
 pub fn settings_save(settings: Settings) -> Result<(), String> {
-    settings.save().map_err(err)
+    settings.save().map_err(err)?;
+    // Код проекта должен применяться сразу, не дожидаясь синхронизации.
+    for project in &settings.projects {
+        let key = project.project_key.trim().to_uppercase();
+        if key.is_empty() {
+            continue;
+        }
+        if let Ok(store) = open_store() {
+            let _ = store.prune_other_jira_projects(&project.id, &key);
+        }
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -113,6 +124,14 @@ pub async fn sync_now() -> Result<Vec<SyncReport>, String> {
     let mut jobs = Vec::new();
     let mut fetched: std::collections::HashMap<String, Vec<String>> =
         std::collections::HashMap::new();
+    for project in &settings.projects {
+        let key = project.project_key.trim().to_uppercase();
+        if !key.is_empty() {
+            if let Ok(store) = open_store() {
+                let _ = store.prune_other_jira_projects(&project.id, &key);
+            }
+        }
+    }
     for project in &mut settings.projects {
         let token = match secrets::load_token(&project.id) {
             Ok(t) => t,
