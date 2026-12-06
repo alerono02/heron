@@ -112,33 +112,38 @@ pub async fn collect_for_repos(
         if clones.is_empty() {
             continue;
         }
-        for key in keys {
-            let mut refs = Refs::default();
-            let mut branch_repo: Option<std::path::PathBuf> = None;
-            for clone in &clones {
-                let Ok(found) = crate::git::find_refs(clone, key) else {
-                    continue;
-                };
-                for branch in found.branches {
+        let mut by_key: std::collections::BTreeMap<String, Refs> = keys
+            .iter()
+            .map(|key| (key.clone(), Refs::default()))
+            .collect();
+        let mut source: std::collections::HashMap<String, std::path::PathBuf> =
+            std::collections::HashMap::new();
+        for clone in &clones {
+            let Ok(found) = crate::git::find_refs_many(clone, keys) else {
+                continue;
+            };
+            for (key, found_refs) in found {
+                let Some(refs) = by_key.get_mut(&key) else { continue };
+                for branch in found_refs.branches {
                     if !refs.branches.contains(&branch) {
-                        if branch_repo.is_none() {
-                            branch_repo = Some(clone.clone());
-                        }
+                        source.entry(key.clone()).or_insert_with(|| clone.clone());
                         refs.branches.push(branch);
                     }
                 }
-                for commit in found.commits {
+                for commit in found_refs.commits {
                     if !refs.commits.iter().any(|c| c.sha == commit.sha) {
                         refs.commits.push(commit);
                     }
                 }
             }
+        }
+        for (key, refs) in by_key {
             if refs.branches.is_empty() && refs.commits.is_empty() {
                 continue;
             }
             let mut mr: Option<Mr> = None;
             if let (Some(provider), Some(branch), Some(path)) =
-                (provider, refs.branches.first(), branch_repo.as_ref())
+                (provider, refs.branches.first(), source.get(&key))
             {
                 if let Some(remote) = crate::git::remote_url(path) {
                     mr = crate::git::mr::detect_mr(provider, &remote, branch, &repo.integration_branch)
@@ -146,7 +151,7 @@ pub async fn collect_for_repos(
                         .unwrap_or(None);
                 }
             }
-            out.push(Collected { key: key.clone(), refs, mr });
+            out.push(Collected { key, refs, mr });
         }
     }
     out

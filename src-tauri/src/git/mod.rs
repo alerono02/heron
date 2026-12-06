@@ -73,57 +73,98 @@ pub fn remote_url(repo: &Path) -> Option<String> {
     git(repo, &["remote", "get-url", "origin"]).ok().map(|s| s.trim().to_string())
 }
 
-/// Ветки и коммиты, в имени или сообщении которых встречается ключ задачи.
-/// Пустой результат — нормальный случай для задачи без кода.
+/// Ветки и коммиты по одному ключу. Тонкая обёртка над пакетным поиском.
 pub fn find_refs(repo: &PathBuf, key: &str) -> Result<Refs> {
+    let mut found = find_refs_many(repo, &[key.to_string()])?;
+    Ok(found.remove(key).unwrap_or_default())
+}
+
+/// Один проход по репозиторию сразу для всех ключей задач.
+/// Сначала читаем ветки, затем одним `git log` с несколькими `--grep`
+/// ищем коммиты, в конце добавляем верхушки найденных веток.
+pub fn find_refs_many(
+    repo: &Path,
+    keys: &[String],
+) -> Result<std::collections::BTreeMap<String, Refs>> {
     if !is_repo(repo) {
         return Err(GitError::Repo(repo.display().to_string()));
     }
+    let mut out: std::collections::BTreeMap<String, Refs> = keys
+        .iter()
+        .map(|key| (key.clone(), Refs::default()))
+        .collect();
+
     let refs_out = git(repo, &["for-each-ref", "--format=%(refname:short)", "refs/heads"])?;
     let branches: Vec<String> = refs_out
         .lines()
         .map(|l| l.trim().to_string())
-        .filter(|l| l.contains(key))
+        .filter(|l| !l.is_empty())
         .collect();
-
-    let log_out = git(
-        repo,
-        &["log", "--all", &format!("--grep={key}"), "--format=%H%x09%s%x09%aI", "-n", "20"],
-    )?;
-    let mut commits: Vec<Commit> = log_out
-        .lines()
-        .filter(|l| !l.trim().is_empty())
-        .filter_map(|line| {
-            let mut parts = line.splitn(3, '\t');
-            let sha = parts.next()?.to_string();
-            let msg = parts.next()?.to_string();
-            let date = parts.next()?.to_string();
-            Some(Commit { sha, msg, date })
-        })
-        .collect();
-
-    // Ветка может быть названа по ключу, а сообщение коммита — нет.
-    // Показываем хотя бы верхушку такой ветки.
     for branch in &branches {
-        let Ok(tip) = git(repo, &["log", "-1", "--format=%H%x09%s%x09%aI", branch]) else {
-            continue;
-        };
-        let line = tip.trim();
-        if line.is_empty() {
-            continue;
-        }
-        let mut parts = line.splitn(3, '\t');
-        let Some(sha) = parts.next() else { continue };
-        let Some(msg) = parts.next() else { continue };
-        let Some(date) = parts.next() else { continue };
-        if !commits.iter().any(|c| c.sha == sha) {
-            commits.push(Commit {
-                sha: sha.to_string(),
-                msg: msg.to_string(),
-                date: date.to_string(),
-            });
+        for key in keys {
+            if branch.contains(key) {
+                if let Some(refs) = out.get_mut(key) {
+                    refs.branches.push(branch.clone());
+                }
+            }
         }
     }
 
-    Ok(Refs { branches, commits })
+    if !keys.is_empty() {
+        let mut args = vec![
+            "log".to_string(),
+            "--all".to_string(),
+            "--format=%H%x09%s%x09%aI".to_string(),
+            "-n".to_string(),
+            "200".to_string(),
+        ];
+        for key in keys {
+            args.push(format!("--grep={key}"));
+        }
+        let borrowed: Vec<&str> = args.iter().map(String::as_str).collect();
+        let log_out = git(repo, &borrowed)?;
+        for line in log_out.lines().filter(|l| !l.trim().is_empty()) {
+            let mut parts = line.splitn(3, '\t');
+            let (Some(sha), Some(msg), Some(date)) = (parts.next(), parts.next(), parts.next()) else {
+                continue;
+            };
+            for key in keys {
+                if msg.contains(key) {
+                    if let Some(refs) = out.get_mut(key) {
+                        if !refs.commits.iter().any(|c| c.sha == sha) {
+                            refs.commits.push(Commit {
+                                sha: sha.to_string(),
+                                msg: msg.to_string(),
+                                date: date.to_string(),
+                            });
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    for key in keys {
+        let Some(refs) = out.get_mut(key) else { continue };
+        let branches = refs.branches.clone();
+        for branch in branches {
+            let Ok(tip) = git(repo, &["log", "-1", "--format=%H%x09%s%x09%aI", &branch]) else {
+                continue;
+            };
+            let line = tip.trim();
+            let mut parts = line.splitn(3, '\t');
+            let (Some(sha), Some(msg), Some(date)) = (parts.next(), parts.next(), parts.next()) else {
+                continue;
+            };
+            if !refs.commits.iter().any(|c| c.sha == sha) {
+                refs.commits.push(Commit {
+                    sha: sha.to_string(),
+                    msg: msg.to_string(),
+                    date: date.to_string(),
+                });
+            }
+        }
+    }
+
+    Ok(out)
 }

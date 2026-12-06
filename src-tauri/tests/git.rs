@@ -71,3 +71,23 @@ fn branch_tip_is_shown_even_when_commit_has_no_key() {
     assert_eq!(refs.commits.len(), 1);
     assert_eq!(refs.commits[0].msg, "feat: no key in message");
 }
+
+#[test]
+fn batches_keys_in_one_pass() {
+    let repo = temp_repo(
+        "batch",
+        &[
+            ("feature/ABC-1", "feat: first"),
+            ("feature/ABC-2", "feat: second"),
+        ],
+    );
+    let found = heron_lib::git::find_refs_many(
+        &repo,
+        &["ABC-1".to_string(), "ABC-2".to_string()],
+    )
+    .unwrap();
+    assert_eq!(found["ABC-1"].branches, vec!["feature/ABC-1"]);
+    assert_eq!(found["ABC-2"].branches, vec!["feature/ABC-2"]);
+    assert_eq!(found["ABC-1"].commits.len(), 1);
+    assert_eq!(found["ABC-2"].commits.len(), 1);
+}

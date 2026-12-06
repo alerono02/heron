@@ -1,6 +1,7 @@
 use base64::Engine;
 use serde_json::Value;
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 use crate::settings::{AuthMode, ProjectConfig};
 
@@ -134,7 +135,10 @@ impl JiraClient {
             api,
             auth,
             mode,
-            http: reqwest::Client::new(),
+            http: reqwest::Client::builder()
+                .timeout(Duration::from_secs(30))
+                .build()
+                .unwrap_or_else(|_| reqwest::Client::new()),
         }
     }
 

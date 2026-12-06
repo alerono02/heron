@@ -54,7 +54,11 @@ pub async fn detect_mr(
         encode_path(source_branch),
         encode_path(target)
     );
-    let resp = reqwest::Client::new()
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(12))
+        .build()
+        .unwrap_or_else(|_| reqwest::Client::new());
+    let resp = client
         .get(&url)
         .header("PRIVATE-TOKEN", token)
         .send()

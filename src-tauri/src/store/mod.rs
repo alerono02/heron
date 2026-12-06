@@ -157,6 +157,33 @@ impl Store {
                 "ALTER TABLE event ADD COLUMN blocks_json TEXT NOT NULL DEFAULT '[]'",
             )?;
         }
+        // Для старых задач приоритет уже есть в fields_json — заполняем колонку
+        // без ожидания следующей синхронизации.
+        let mut pending: Vec<(String, String)> = Vec::new();
+        {
+            let mut stmt = conn.prepare(
+                "SELECT id, fields_json FROM task WHERE priority IS NULL AND fields_json <> ''",
+            )?;
+            let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            for row in rows {
+                pending.push(row?);
+            }
+        }
+        for (id, json) in pending {
+            let Ok(value) = serde_json::from_str::<serde_json::Value>(&json) else {
+                continue;
+            };
+            if let Some(priority) = value
+                .get("f")
+                .and_then(|f| f.get("priority"))
+                .and_then(|v| v.as_str())
+            {
+                conn.execute(
+                    "UPDATE task SET priority = ?1 WHERE id = ?2",
+                    rusqlite::params![priority, id],
+                )?;
+            }
+        }
         Ok(Store { conn })
     }
 
