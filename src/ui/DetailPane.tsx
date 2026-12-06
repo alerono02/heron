@@ -242,6 +242,17 @@ export default function DetailPane({
   const comments = detail.events.filter((e) => e.kind === "comment");
   const links = detail.links;
   const code = groupCodeLinks(links);
+  const visibleCommits = showAllCommits ? code.commits : code.commits.slice(0, 5);
+  const commitGroups = visibleCommits.reduce<[string, typeof code.commits][]>(
+    (groups, commit) => {
+      const repository = commit.repository?.trim() || "Без репозитория";
+      const existing = groups.find(([name]) => name === repository);
+      if (existing) existing[1].push(commit);
+      else groups.push([repository, [commit]]);
+      return groups;
+    },
+    [],
+  );
   // Jira иногда предлагает переход в тот же статус — не дублируем текущий.
   const availableTransitions = transitions.filter((t) => t.to_status !== row.status);
   const [left, right] = fieldsToRows(detail.fields);
@@ -552,30 +563,31 @@ export default function DetailPane({
             )}
             {code.commits.length > 0 && (
               <>
-                <div className="commits">
-                  {(showAllCommits ? code.commits : code.commits.slice(0, 5)).map(
-                    (commit) => (
-                      <div className="cm" key={`${commit.reference}:${commit.title ?? ""}`}>
-                        <span className="msg" title={commit.title ?? commit.reference}>
-                          {commit.title ?? commit.reference}
-                        </span>
-                        <span className="cm-right">
-                          {commit.repository && (
-                            <span className="cm-repo" title={commit.repository}>
-                              {commit.repository}
-                            </span>
-                          )}
-                          {(commit.insertions || commit.deletions) && (
-                            <span className="cm-stat">
-                              <span className="add">+{commit.insertions ?? 0}</span>
-                              <span className="del">−{commit.deletions ?? 0}</span>
-                            </span>
-                          )}
-                          <span className="t">{relativeAge(commit.updated_at)}</span>
-                        </span>
+                <div className="commits commit-groups">
+                  {commitGroups.map(([repository, commits]) => (
+                    <div className="commit-group" key={repository}>
+                      <div className="commit-group-head">
+                        <span className="commit-repo">{repository}</span>
+                        <span className="commit-group-count">{commits.length}</span>
                       </div>
-                    ),
-                  )}
+                      {commits.map((commit) => (
+                        <div className="cm" key={`${commit.reference}:${commit.title ?? ""}`}>
+                          <span className="msg" title={commit.title ?? commit.reference}>
+                            {commit.title ?? commit.reference}
+                          </span>
+                          <span className="cm-right">
+                            {(commit.insertions || commit.deletions) && (
+                              <span className="cm-stat">
+                                <span className="add">+{commit.insertions ?? 0}</span>
+                                <span className="del">−{commit.deletions ?? 0}</span>
+                              </span>
+                            )}
+                            <span className="t">{relativeAge(commit.updated_at)}</span>
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ))}
                 </div>
                 {code.commits.length > 5 && (
                   <button
