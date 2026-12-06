@@ -15,7 +15,7 @@ import {
 import DetailPane from "./ui/DetailPane";
 import Digest from "./ui/Digest";
 import { BoardView, MatrixView } from "./ui/views";
-import ListPane, { jiraColor, jiraLabel, projectColor } from "./ui/ListPane";
+import ListPane, { jiraLabel, projectColor } from "./ui/ListPane";
 import ListHeader, { type SortDirection, type SortKey } from "./ui/ListHeader";
 import { nextSelection } from "./ui/selection";
 import heronWordmark from "./assets/heron-wordmark.svg";
@@ -601,51 +601,6 @@ export default function App() {
                   <span>{projectMeta[node.id]?.name ?? node.id}</span>
                   <span className="count">{node.count}</span>
                 </button>
-                {node.boards.length > 0
-                  ? node.boards.map((b) => (
-                      <button
-                        key={b.id}
-                        className={`nav-item sub ${board === b.id ? "on" : ""}`}
-                        onClick={() => {
-                          setProject(node.id);
-                          setJira(b.jira_project ?? null);
-                          setBoard(b.id);
-                          setShowReview(false);
-                        }}
-                        title={b.jql}
-                      >
-                        <span
-                          className="board-dot"
-                          style={{
-                            background:
-                              b.color ?? projectColor(node.id, projectList),
-                          }}
-                        />
-                        <span>{b.name}</span>
-                        <span className="count">{b.count}</span>
-                      </button>
-                    ))
-                  : node.subs
-                      .filter(([jp]) => jp !== node.id)
-                      .map(([jp, count]) => (
-                        <button
-                          key={jp}
-                          className={`nav-item sub ${jira === jp ? "on" : ""}`}
-                          onClick={() => {
-                            setProject(node.id);
-                            setJira(jp);
-                            setBoard(null);
-                            setShowReview(false);
-                          }}
-                        >
-                          <span
-                            className="dot"
-                            style={{ background: jiraColor(jp, projectList) }}
-                          />
-                          <span>{jiraLabel(jp, projectList)}</span>
-                          <span className="count">{count}</span>
-                        </button>
-                      ))}
               </div>
             ))}
           </div>
