@@ -1163,10 +1163,12 @@
 .sync-pop {
   position: fixed;
   left: 12px;
-  bottom: 64px;
+  bottom: 48px;
   width: 330px;
   max-height: min(560px, calc(100vh - 90px));
-  overflow: auto;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
   z-index: 60;
   padding: 10px;
   border: 1px solid var(--line2);
@@ -1178,6 +1180,7 @@
   left: 70px;
 }
 .sync-pop-head {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1200,6 +1203,9 @@
 }
 .sync-pop .sync-live {
   margin: 0;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
 }
 .sync-pop-empty {
   padding: 10px 4px;
@@ -1207,6 +1213,7 @@
   font-size: 12px;
 }
 .sync-pop-action {
+  flex: none;
   width: 100%;
   margin-top: 8px;
   background: var(--t1);

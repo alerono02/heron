@@ -1,4 +1,4 @@
-use heron_lib::jira::{Block, JiraClient, parse_issue};
+use heron_lib::jira::{Block, JiraClient, blocks_from_wiki, parse_issue};
 use heron_lib::settings::{AuthMode, ProjectConfig};
 
 fn cfg(auth: AuthMode, email: Option<&str>) -> ProjectConfig {
@@ -139,4 +139,12 @@ fn base64_decode(s: &str) -> Vec<u8> {
         }
     }
     out
+}
+
+
+#[test]
+fn empty_bullet_marker_does_not_loop_forever() {
+    let blocks = blocks_from_wiki(" * \n\n*Цель:* текст");
+    assert!(!blocks.is_empty());
+    assert!(matches!(blocks.last(), Some(Block::Paragraph { .. })));
 }

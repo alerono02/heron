@@ -683,9 +683,10 @@ pub fn blocks_from_wiki(text: &str) -> Vec<Block> {
     let mut blocks = Vec::new();
     let mut i = 0;
     while i < lines.len() {
+        let before = i;
         let line = lines[i].trim_end();
         let trimmed = line.trim_start();
-        if trimmed.is_empty() {
+        if trimmed.is_empty() || trimmed == "*" || trimmed == "#" {
             i += 1;
             continue;
         }
@@ -805,6 +806,9 @@ pub fn blocks_from_wiki(text: &str) -> Vec<Block> {
             blocks.push(Block::Paragraph {
                 spans: inline_wiki(&paragraph.join("\n")),
             });
+        }
+        if i == before {
+            i += 1;
         }
     }
     blocks
