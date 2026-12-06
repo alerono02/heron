@@ -226,6 +226,10 @@ export default function DetailPane({
   const availableTransitions = transitions.filter((t) => t.to_status !== row.status);
   const [left, right] = fieldsToRows(detail.fields);
   const fieldRows = [...left, ...right]
+    .filter(
+      ([key, name]) =>
+        key !== "customfield_10109" && !/epic\s*link|^эпик/i.test(name),
+    )
     .filter(([, , value]) => !isNoiseFieldValue(value))
     .map(([key, name, value]) => [key, name, formatFieldValue(value)] as const);
   const blocks =
@@ -359,12 +363,27 @@ export default function DetailPane({
             <span className="el">Эпик</span>
             <button
               className="epic-link"
-              onClick={() =>
-                baseUrl &&
-                openUrl(`${baseUrl.replace(/\/$/, "")}/browse/${detail.epic_key}`).catch(() => {})
+              style={detail.epic_color ? { color: detail.epic_color } : undefined}
+              onClick={() => {
+                if (!detail.epic_key) return;
+                if (onOpenTask) {
+                  onOpenTask(detail.epic_key);
+                  return;
+                }
+                if (baseUrl) {
+                  openUrl(
+                    `${baseUrl.replace(/\/$/, "")}/browse/${detail.epic_key}`,
+                  ).catch(() => {});
+                }
+              }}
+              disabled={!onOpenTask && !baseUrl}
+              title={
+                onOpenTask
+                  ? "Открыть эпик в Heron"
+                  : baseUrl
+                    ? "Открыть эпик в Jira"
+                    : "Адрес Jira не настроен"
               }
-              disabled={!baseUrl}
-              title={baseUrl ? "Открыть эпик в Jira" : "Адрес Jira не настроен"}
             >
               <span className="k mono">{detail.epic_key}</span>
               <span className="epic-sum">{detail.epic_summary}</span>
