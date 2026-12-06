@@ -44,6 +44,14 @@ function formatDate(iso: string): string {
   return `${day} ${month}`;
 }
 
+function formatDateTime(iso: string): string {
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  if (!m) return iso;
+  const day = Number(m[3]);
+  const month = MONTHS[Number(m[2]) - 1] ?? "";
+  return `${day} ${month}, ${m[4]}:${m[5]}`;
+}
+
 /** Значения Jira: даты — по-человечески, служебные объекты — не показываем. */
 function javaObjectName(value: string): string | null {
   const open = value.indexOf("[");
@@ -380,7 +388,15 @@ export default function DetailPane({
                 <div className="jf-row" key={k}>
                   <span className="jf-l">{labelOf(k, name)}</span>
                   <span className="jf-v" title={v}>
-                    {v}
+                    {["reporter", "creator", "assignee"].includes(k) ||
+                    /создатель|исполнитель|автор/i.test(name) ? (
+                      <>
+                        <Avatar name={v} />
+                        {v}
+                      </>
+                    ) : (
+                      v
+                    )}
                   </span>
                 </div>
               ))}
@@ -485,14 +501,17 @@ export default function DetailPane({
             {comments.length === 0 && <div className="codewrap-empty">Комментариев пока нет.</div>}
             {comments.map((e, i) => (
               <div className="ev" key={i}>
-                <div className="who">{(e.author ?? "—").split(" ")[0]}</div>
-                <div className="what">
+                <div className="ev-head">
+                  <Avatar name={e.author} />
+                  <span className="ev-author">{e.author ?? "—"}</span>
+                </div>
+                <div className="ev-body">
                   {e.blocks?.length ? (
                     <Description blocks={e.blocks} inline onOpenTask={onOpenTask} epicColors={epicColors} />
                   ) : (
                     e.to_value
                   )}
-                  <span className="when">{formatDate(e.at)}</span>
+                  <span className="when">{formatDateTime(e.at)}</span>
                 </div>
               </div>
             ))}

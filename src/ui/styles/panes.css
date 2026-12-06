@@ -2107,3 +2107,48 @@ body.popover-mode #root {
   font-size: 12px;
   color: var(--t2);
 }
+
+/* Комментарии: имя с аватаркой сверху, текст ниже, дата под текстом. */
+.ev {
+  display: block;
+  position: relative;
+  padding: 12px 0 14px;
+  border-bottom: 1px solid var(--line2);
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--t1);
+}
+.ev:last-child {
+  border-bottom: 0;
+}
+.ev::before {
+  display: none;
+}
+.ev-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.ev-author {
+  color: var(--t1);
+  font-size: 13px;
+  font-weight: 600;
+}
+.ev-body {
+  margin-top: 5px;
+  color: var(--t1);
+  overflow-wrap: anywhere;
+}
+.ev-body .when {
+  display: block;
+  margin: 7px 0 0;
+  color: var(--t4);
+  font-size: 10.5px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.jf-v .avatar {
+  vertical-align: middle;
+  margin-right: 5px;
+}
