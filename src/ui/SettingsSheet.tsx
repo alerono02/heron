@@ -512,14 +512,18 @@ export default function SettingsSheet({
                       </span>
                     </div>
                     <div className="row-line">
-                      <span className="lbl">Путь к клону</span>
+                      <span className="lbl">Путь к репо или папке</span>
                       <input
-                        aria-label={`Путь к клону ${p.name || p.id}`}
+                        aria-label={`Путь к репозиторию или папке с клонами ${p.name || p.id}`}
                         value={repo(p).path}
                         onChange={(e) => update(i, { repos: [{ ...repo(p), path: e.target.value }] })}
-                        placeholder="/Users/me/Code/web_client"
+                        placeholder="/Users/me/Code/plvn"
                         spellCheck={false}
                       />
+                    </div>
+                    <div className="row-hint">
+                      Можно указать один клон или папку с клонами — обойдём все git-репозитории
+                      внутри.
                     </div>
                     <div className="row-line">
                       <span className="lbl">Интеграционная ветка</span>

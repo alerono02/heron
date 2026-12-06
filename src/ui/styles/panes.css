@@ -1846,3 +1846,10 @@
 .stbtn .st {
   font-weight: 900;
 }
+
+.row-hint {
+  margin: -2px 0 8px 166px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--t3);
+}
