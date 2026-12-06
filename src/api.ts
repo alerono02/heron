@@ -122,7 +122,11 @@ const demoDetail = (id: string): TaskDetail => ({
     ["versions", "Затронуты версии", "14.09"],
     ["platform", "Platform", "FE"],
     ["customfield_10016", "Story Points", "5"],
-    ["customfield_10020", "Sprint", "14.09, до 13 окт"],
+    [
+      "customfield_10020",
+      "Sprint",
+      "com.atlassian.greenhopper.service.sprint.Sprint@37824ff5[activateDate=2026-09-17T20:41:39.551Z,name=14.09,state=ACTIVE]",
+    ],
     ["customfield_10101", "Команда", "Payments"],
     ["created", "Создано", "2026-11-25T11:17:24.000+0300"],
     ["customfield_19999", "Development", "{summaryBean=com.atlassian.jira.plugin...}"],

@@ -1701,3 +1701,10 @@
   grid-row: 2;
 }
 
+
+.meta-line .meta-person {
+  color: var(--t1);
+}
+.meta-line .meta-label {
+  color: var(--t3);
+}

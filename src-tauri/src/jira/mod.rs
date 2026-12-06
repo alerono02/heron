@@ -616,8 +616,7 @@ fn display_name(v: Option<&Value>) -> Option<String> {
 fn field_to_string(v: &Value) -> Option<String> {
     match v {
         Value::String(s) if s.is_empty() => None,
-        Value::String(s) if is_noise_field_value(s) => None,
-        Value::String(s) => Some(s.clone()),
+        Value::String(s) => clean_field_value(s),
         Value::Number(n) => Some(n.to_string()),
         Value::Bool(b) => Some(if *b { "да" } else { "нет" }.to_string()),
         Value::Object(o) => o
@@ -625,8 +624,7 @@ fn field_to_string(v: &Value) -> Option<String> {
             .or_else(|| o.get("value"))
             .or_else(|| o.get("name"))
             .and_then(|x| x.as_str())
-            .filter(|s| !is_noise_field_value(s))
-            .map(|s| s.to_string()),
+            .and_then(clean_field_value),
         Value::Array(items) => {
             let parts: Vec<String> = items.iter().filter_map(field_to_string).collect();
             if parts.is_empty() {
@@ -637,6 +635,27 @@ fn field_to_string(v: &Value) -> Option<String> {
         }
         _ => None,
     }
+}
+
+/// Data Center иногда кладёт в строковое поле Java-объект:
+/// `com.atlassian...Sprint@37824ff5[name=14.09, ...]`.
+/// Достаём `name`, иначе такое значение бесполезно показывать.
+fn clean_field_value(raw: &str) -> Option<String> {
+    let value = raw.trim();
+    if value.is_empty() || is_noise_field_value(value) {
+        return None;
+    }
+    if let Some(open) = value.find('[') {
+        if value[..open].contains('@') {
+            let args = value[open + 1..].split(']').next().unwrap_or("");
+            let name = args.split(',').find_map(|part| {
+                let part = part.trim();
+                part.strip_prefix("name=").map(str::trim).filter(|s| !s.is_empty())
+            });
+            return name.map(str::to_string);
+        }
+    }
+    Some(value.to_string())
 }
 
 /// Jira Data Center иногда отдаёт в кастомных полях Java-объекты и LexoRank

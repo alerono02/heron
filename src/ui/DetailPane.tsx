@@ -42,8 +42,23 @@ function formatDate(iso: string): string {
 }
 
 /** Значения Jira: даты — по-человечески, служебные объекты — не показываем. */
+function javaObjectName(value: string): string | null {
+  const open = value.indexOf("[");
+  if (open < 0 || !value.slice(0, open).includes("@")) return null;
+  const args = value.slice(open + 1).split("]")[0] ?? "";
+  const name = args
+    .split(",")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith("name="))
+    ?.slice("name=".length)
+    .trim();
+  return name || null;
+}
+
 function formatFieldValue(raw: string): string {
   const value = raw.trim();
+  const javaName = javaObjectName(value);
+  if (javaName) return javaName;
   const iso = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
   if (iso) {
     const day = Number(iso[3]);
@@ -55,7 +70,13 @@ function formatFieldValue(raw: string): string {
 
 function isNoiseFieldValue(value: string): boolean {
   const v = value.trim();
-  return (v.startsWith("{") && v.endsWith("}")) || /^\d+\|[^ ]+:$/.test(v) || v === "—";
+  if (javaObjectName(v)) return false;
+  return (
+    (v.startsWith("{") && v.endsWith("}")) ||
+    /^[^[]*@[0-9a-f]+\[/.test(v) ||
+    /^\d+\|[^ ]+:$/.test(v) ||
+    v === "—"
+  );
 }
 
 const label = (k: string) => LABELS[k] ?? k.replace(/^customfield_\d+$/, "Поле Jira");
@@ -268,11 +289,15 @@ export default function DetailPane({
         <h1>{row.title}</h1>
 
         <div className="meta-line">
-          <span>Исполнитель: {detail.assignee ?? "не назначена"}</span>
+          <span className="meta-person">
+            <span className="meta-label">Исполнитель:</span> {detail.assignee ?? "не назначена"}
+          </span>
           {detail.reporter && detail.reporter !== detail.assignee && (
             <>
               <span className="mdot">·</span>
-              <span>Автор: {detail.reporter}</span>
+              <span className="meta-person">
+                <span className="meta-label">Автор:</span> {detail.reporter}
+              </span>
             </>
           )}
           {row.updated && (
