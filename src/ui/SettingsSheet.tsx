@@ -295,9 +295,14 @@ export default function SettingsSheet({
         </header>
 
         <div className="sheet-body">
-          <nav className="sheet-nav">
+          <nav className="sheet-nav" aria-label="Разделы настроек">
             {TABS.map((t) => (
-              <button key={t.id} className={tab === t.id ? "on" : ""} onClick={() => setTab(t.id)}>
+              <button
+                key={t.id}
+                className={tab === t.id ? "on" : ""}
+                aria-current={tab === t.id ? "true" : undefined}
+                onClick={() => setTab(t.id)}
+              >
                 {t.name}
               </button>
             ))}
@@ -644,85 +649,89 @@ export default function SettingsSheet({
               <>
                 <div className="set-h">Репозитории</div>
                 {settings.projects.map((p, i) => (
-                  <div className="card" key={`r-${p.id}-${i}`}>
-                    <div className="card-top">
-                      <span className="nm mono">{repo(p).path || "путь не задан"}</span>
-                      <span className="swlabel">{p.name || p.id}</span>
-                    </div>
-                    <div className="meta">
-                      <span>
-                        <span className="k">Хост MR</span>{" "}
-                        <span className="mono">
-                          {p.mr_base_url ? hostOf(p.mr_base_url) : "не задан"}
+                  <details className="card repo-card" key={`r-${p.id}-${i}`}>
+                    <summary className="repo-summary">
+                      <div className="card-top">
+                        <span className="nm mono">{repo(p).path || "путь не задан"}</span>
+                        <span className="swlabel">{p.name || p.id}</span>
+                      </div>
+                      <div className="meta">
+                        <span>
+                          <span className="k">Хост MR</span>{" "}
+                          <span className="mono">
+                            {p.mr_base_url ? hostOf(p.mr_base_url) : "не задан"}
+                          </span>
                         </span>
-                      </span>
-                      <span>
-                        <span className="k">Интеграционная ветка</span>{" "}
-                        <span className="mono">{repo(p).integration_branch || "—"}</span>
-                      </span>
-                      <span>
-                        <span className="k">GitLab-токен</span>{" "}
-                        {gitlabPresent[p.id] ? <span className="ok">есть</span> : "нет"}
-                      </span>
+                        <span>
+                          <span className="k">Интеграционная ветка</span>{" "}
+                          <span className="mono">{repo(p).integration_branch || "—"}</span>
+                        </span>
+                        <span>
+                          <span className="k">GitLab-токен</span>{" "}
+                          {gitlabPresent[p.id] ? <span className="ok">есть</span> : "нет"}
+                        </span>
+                      </div>
+                    </summary>
+                    <div className="card-edit">
+                      <div className="row-line">
+                        <span className="lbl">Путь к репо или папке</span>
+                        <input
+                          aria-label={`Путь к репозиторию или папке с клонами ${p.name || p.id}`}
+                          value={repo(p).path}
+                          onChange={(e) => update(i, { repos: [{ ...repo(p), path: e.target.value }] })}
+                          placeholder="/Users/me/Code/plvn"
+                          spellCheck={false}
+                        />
+                      </div>
+                      <div className="row-hint">
+                        Можно указать один клон или папку с клонами — обойдём все git-репозитории
+                        внутри.
+                      </div>
+                      <div className="row-line">
+                        <span className="lbl">Интеграционная ветка</span>
+                        <input
+                          aria-label={`Интеграционная ветка ${p.name || p.id}`}
+                          value={repo(p).integration_branch}
+                          onChange={(e) =>
+                            update(i, {
+                              repos: [{ ...repo(p), integration_branch: e.target.value }],
+                            })
+                          }
+                          placeholder="develop"
+                          spellCheck={false}
+                        />
+                      </div>
+                      <div className="row-line">
+                        <span className="lbl">База GitLab</span>
+                        <input
+                          aria-label={`База GitLab ${p.name || p.id}`}
+                          value={p.mr_base_url ?? ""}
+                          onChange={(e) => update(i, { mr_base_url: e.target.value || null })}
+                          placeholder="https://git.company.dev"
+                          spellCheck={false}
+                        />
+                      </div>
+                      <div className="row-line">
+                        <span className="lbl">GitLab-токен</span>
+                        <input
+                          aria-label={`GitLab-токен ${p.name || p.id}`}
+                          type="password"
+                          autoComplete="off"
+                          value={gitlabTokens[p.id] ?? ""}
+                          onChange={(e) =>
+                            setGitlabTokens((prev) => ({ ...prev, [p.id]: e.target.value }))
+                          }
+                          placeholder={gitlabPresent[p.id] ? "сохранён, введи новый" : "glpat-…"}
+                          spellCheck={false}
+                        />
+                        {gitlabPresent[p.id] && (
+                          <button className="btn" onClick={() => clearGitlab(p)}>
+                            Очистить
+                          </button>
+                        )}
+                      </div>
                     </div>
-                    <div className="row-line">
-                      <span className="lbl">Путь к репо или папке</span>
-                      <input
-                        aria-label={`Путь к репозиторию или папке с клонами ${p.name || p.id}`}
-                        value={repo(p).path}
-                        onChange={(e) => update(i, { repos: [{ ...repo(p), path: e.target.value }] })}
-                        placeholder="/Users/me/Code/plvn"
-                        spellCheck={false}
-                      />
-                    </div>
-                    <div className="row-hint">
-                      Можно указать один клон или папку с клонами — обойдём все git-репозитории
-                      внутри.
-                    </div>
-                    <div className="row-line">
-                      <span className="lbl">Интеграционная ветка</span>
-                      <input
-                        aria-label={`Интеграционная ветка ${p.name || p.id}`}
-                        value={repo(p).integration_branch}
-                        onChange={(e) =>
-                          update(i, {
-                            repos: [{ ...repo(p), integration_branch: e.target.value }],
-                          })
-                        }
-                        placeholder="develop"
-                        spellCheck={false}
-                      />
-                    </div>
-                    <div className="row-line">
-                      <span className="lbl">База GitLab</span>
-                      <input
-                        aria-label={`База GitLab ${p.name || p.id}`}
-                        value={p.mr_base_url ?? ""}
-                        onChange={(e) => update(i, { mr_base_url: e.target.value || null })}
-                        placeholder="https://git.company.dev"
-                        spellCheck={false}
-                      />
-                    </div>
-                    <div className="row-line">
-                      <span className="lbl">GitLab-токен</span>
-                      <input
-                        aria-label={`GitLab-токен ${p.name || p.id}`}
-                        type="password"
-                        autoComplete="off"
-                        value={gitlabTokens[p.id] ?? ""}
-                        onChange={(e) =>
-                          setGitlabTokens((prev) => ({ ...prev, [p.id]: e.target.value }))
-                        }
-                        placeholder={gitlabPresent[p.id] ? "сохранён, введи новый" : "glpat-…"}
-                        spellCheck={false}
-                      />
-                      {gitlabPresent[p.id] && (
-                        <button className="btn" onClick={() => clearGitlab(p)}>
-                          Очистить
-                        </button>
-                      )}
-                    </div>
-                  </div>
+                  </details>
                 ))}
                 <div className="set-note">
                   Приложение только читает: ветки, коммиты, дифф. Интеграционная ветка задаёт, какие MR
