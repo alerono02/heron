@@ -2,6 +2,7 @@ import type { BoardInfo, TaskRow } from "../api";
 import { jiraColor, jiraLabel } from "./ListPane";
 import { plural } from "./ListHeader";
 import PriorityTag from "./PriorityTag";
+import Avatar from "./Avatar";
 
 type Projects = { id: string; name?: string; color?: string | null }[];
 
@@ -72,8 +73,11 @@ function Card({
       </span>
       <span className="kcard-title">{row.title}</span>
       <span className="kcard-who">
-        <span className="kcard-person" title={row.assignee ?? "Исполнитель не назначен"}>
-          {row.assignee ?? "не назначена"}
+        <span className="kcard-person-wrap">
+          <Avatar name={row.assignee} />
+          <span className="kcard-person" title={row.assignee ?? "Исполнитель не назначен"}>
+            {row.assignee ?? "не назначена"}
+          </span>
         </span>
         <PriorityTag value={row.priority} />
       </span>

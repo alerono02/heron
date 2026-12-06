@@ -7,6 +7,7 @@ import {
   taskTransitions,
 } from "../api";
 import Composer from "./Composer";
+import Avatar from "./Avatar";
 import Description, { blocksText, plainBlocks } from "./Description";
 import { groupCodeLinks, mrLabel, mrStateLabel, relativeAge } from "./code-links";
 import { plural } from "./ListHeader";
@@ -290,7 +291,9 @@ export default function DetailPane({
 
         <div className="meta-line">
           <span className="meta-person">
-            <span className="meta-label">Исполнитель:</span> {detail.assignee ?? "не назначена"}
+            <span className="meta-label">Исполнитель:</span>
+            <Avatar name={detail.assignee} size="md" />
+            <span className="meta-name">{detail.assignee ?? "не назначена"}</span>
           </span>
           {detail.reporter && detail.reporter !== detail.assignee && (
             <>

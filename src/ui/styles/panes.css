@@ -1773,3 +1773,46 @@
   white-space: nowrap;
   min-width: 0;
 }
+
+/* Аватарки из инициалов исполнителя. */
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: 50%;
+  color: #fff;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+}
+.avatar-sm {
+  width: 18px;
+  height: 18px;
+  font-size: 8px;
+}
+.avatar-md {
+  width: 22px;
+  height: 22px;
+  font-size: 9.5px;
+}
+.meta-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.meta-name {
+  color: var(--t1);
+}
+.row-person {
+  color: var(--t1);
+}
+.kcard-person-wrap {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.kcard-person {
+  color: var(--t1);
+}
