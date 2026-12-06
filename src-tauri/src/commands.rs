@@ -340,6 +340,64 @@ pub async fn task_attachments(task_id: String) -> Result<Vec<AttachmentView>, St
 }
 
 #[tauri::command]
+pub async fn task_attachment_open(task_id: String, filename: String) -> Result<String, String> {
+    let store = open_store()?;
+    let detail = store
+        .get_task(&task_id)
+        .map_err(err)?
+        .ok_or_else(|| "Задача не найдена".to_string())?;
+    let settings = Settings::load().map_err(err)?;
+    let project = settings
+        .projects
+        .iter()
+        .find(|p| p.id == detail.row.project_id)
+        .ok_or_else(|| "Проект не найден в настройках".to_string())?;
+    let token = secrets::load_token(&project.id).map_err(err)?;
+    let client = JiraClient::new(project, token);
+    let attachments = client
+        .attachments(&detail.row.key)
+        .await
+        .map_err(err)?;
+    let attachment = attachments
+        .into_iter()
+        .find(|file| file.filename == filename)
+        .ok_or_else(|| "Вложение не найдено".to_string())?;
+    let bytes = client
+        .attachment_bytes(&attachment.content)
+        .await
+        .map_err(err)?;
+    let safe_name = PathBuf::from(&attachment.filename)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("attachment")
+        .replace('/', "_")
+        .replace('\\', "_")
+        .replace(':', "_");
+    let dir = std::env::temp_dir()
+        .join("heron-attachments")
+        .join(&detail.row.key);
+    std::fs::create_dir_all(&dir).map_err(err)?;
+    let path = dir.join(safe_name);
+    std::fs::write(&path, bytes).map_err(err)?;
+    #[cfg(target_os = "macos")]
+    std::process::Command::new("open")
+        .arg(&path)
+        .spawn()
+        .map_err(err)?;
+    #[cfg(target_os = "windows")]
+    std::process::Command::new("cmd")
+        .args(["/C", "start", "", &path.to_string_lossy()])
+        .spawn()
+        .map_err(err)?;
+    #[cfg(all(unix, not(target_os = "macos")))]
+    std::process::Command::new("xdg-open")
+        .arg(&path)
+        .spawn()
+        .map_err(err)?;
+    Ok(path.display().to_string())
+}
+
+#[tauri::command]
 pub fn tasks_list(filter: TaskFilter) -> Result<Vec<TaskRow>, String> {
     open_store()?.list_tasks(filter).map_err(err)
 }

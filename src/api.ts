@@ -598,6 +598,11 @@ export const getTaskAttachments = (taskId: string) =>
     ? Promise.resolve<TaskAttachment[]>([])
     : invoke<TaskAttachment[]>("task_attachments", { taskId });
 
+export const openTaskAttachment = (taskId: string, filename: string) =>
+  DEMO
+    ? Promise.resolve("")
+    : invoke<string>("task_attachment_open", { taskId, filename });
+
 export interface Transition {
   id: string;
   name: string;

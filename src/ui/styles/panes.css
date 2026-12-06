@@ -2299,3 +2299,17 @@ body.popover-mode #root {
 .jf-v .type-icon {
   flex: none;
 }
+
+.attach-file {
+  cursor: pointer;
+  text-align: left;
+}
+.attach-file:hover {
+  border-color: var(--t3);
+  background: var(--raise2);
+}
+.attach-error {
+  margin-top: 6px;
+  color: #ff9d9d;
+  font-size: calc(11px * var(--font-scale, 1));
+}

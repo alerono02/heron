@@ -5,6 +5,7 @@ import {
   type Transition,
   getTask,
   getTaskAttachments,
+  openTaskAttachment,
   taskTransition,
   taskTransitions,
 } from "../api";
@@ -125,6 +126,8 @@ export default function DetailPane({
   const [attachments, setAttachments] = useState<TaskAttachment[]>([]);
   const [attachmentsLoading, setAttachmentsLoading] = useState(false);
   const [preview, setPreview] = useState<TaskAttachment | null>(null);
+  const [attachmentBusy, setAttachmentBusy] = useState<string | null>(null);
+  const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const reload = useCallback(() => {
@@ -160,6 +163,19 @@ export default function DetailPane({
       alive = false;
     };
   }, [taskId]);
+
+  const openAttachment = async (filename: string) => {
+    if (!taskId || attachmentBusy) return;
+    setAttachmentBusy(filename);
+    setAttachmentError(null);
+    try {
+      await openTaskAttachment(taskId, filename);
+    } catch (error) {
+      setAttachmentError(errorText(error));
+    } finally {
+      setAttachmentBusy(null);
+    }
+  };
 
   useEffect(() => {
     setDetail(null);
@@ -491,14 +507,24 @@ export default function DetailPane({
                         <span>{file.filename}</span>
                       </button>
                     ) : (
-                      <div className="attach-file" key={file.filename}>
+                      <button
+                        className="attach-file"
+                        key={file.filename}
+                        onClick={() => openAttachment(file.filename)}
+                        title={`Открыть ${file.filename}`}
+                      >
                         <span className="attach-file-name">{file.filename}</span>
-                        <span>{formatBytes(file.size)}</span>
-                      </div>
+                        <span>
+                          {attachmentBusy === file.filename
+                            ? "Открываю…"
+                            : formatBytes(file.size)}
+                        </span>
+                      </button>
                     ),
                   )}
                 </div>
               )}
+              {attachmentError && <div className="attach-error">{attachmentError}</div>}
             </div>
           )}
           <div className="codewrap">
