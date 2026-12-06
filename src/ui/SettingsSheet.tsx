@@ -31,11 +31,12 @@ const blank = (): ProjectConfig => ({
   color: null,
 });
 
-type Tab = "projects" | "repos" | "ai" | "notify";
+type Tab = "projects" | "repos" | "appearance" | "ai" | "notify";
 
 const TABS: { id: Tab; name: string }[] = [
   { id: "projects", name: "Проекты и доски" },
   { id: "repos", name: "Репозитории" },
+  { id: "appearance", name: "Интерфейс" },
   { id: "ai", name: "ИИ" },
   { id: "notify", name: "Уведомления" },
 ];
@@ -126,6 +127,13 @@ export default function SettingsSheet({
   const [perms, setPerms] = useState<Perms>(PERMS_DEFAULT);
   const [notify, setNotify] = useState<Notify>(NOTIFY_DEFAULT);
   const [syncProgress, setSyncProgress] = useState<SyncProgress | null>(null);
+  const [fontScale, setFontScale] = useState(() => {
+    try {
+      return Number(localStorage.getItem("heron.fontScale")) || 1;
+    } catch {
+      return 1;
+    }
+  });
   const [openStep, setOpenStep] = useState<string | null>(null);
 
   useEffect(() => {
@@ -177,6 +185,18 @@ export default function SettingsSheet({
       if (timer) window.clearTimeout(timer);
     };
   }, []);
+
+  useEffect(() => {
+    document.documentElement.style.setProperty("--font-scale", String(fontScale));
+    try {
+      localStorage.setItem("heron.fontScale", String(fontScale));
+      window.dispatchEvent(
+        new CustomEvent("heron:font-scale", { detail: fontScale }),
+      );
+    } catch {
+      /* localStorage может быть недоступен */
+    }
+  }, [fontScale]);
 
   const update = (i: number, patch: Partial<ProjectConfig>) =>
     setSettings((s) => ({
@@ -736,6 +756,31 @@ export default function SettingsSheet({
                 <div className="set-note">
                   Приложение только читает: ветки, коммиты, дифф. Интеграционная ветка задаёт, какие MR
                   попадают в ревью. Токен GitLab хранится в Keychain и нужен для поиска MR.
+                </div>
+              </>
+            )}
+
+            {tab === "appearance" && (
+              <>
+                <div className="set-h">Интерфейс</div>
+                <div className="row-line">
+                  <span className="lbl">Размер шрифта</span>
+                  <select
+                    aria-label="Размер шрифта"
+                    value={fontScale}
+                    onChange={(e) => setFontScale(Number(e.target.value))}
+                  >
+                    <option value="0.9">90%</option>
+                    <option value="1">100%</option>
+                    <option value="1.1">110%</option>
+                    <option value="1.2">120%</option>
+                    <option value="1.3">130%</option>
+                    <option value="1.4">140%</option>
+                  </select>
+                </div>
+                <div className="set-note">
+                  Масштабируется только текст: заголовки, описания, комментарии, списки и настройки.
+                  Ширина панелей и сетка интерфейса не меняются.
                 </div>
               </>
             )}

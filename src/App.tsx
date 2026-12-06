@@ -18,6 +18,7 @@ import { BoardView, MatrixView } from "./ui/views";
 import ListPane, { jiraColor, jiraLabel, projectColor } from "./ui/ListPane";
 import ListHeader, { type SortDirection, type SortKey } from "./ui/ListHeader";
 import { nextSelection } from "./ui/selection";
+import heronWordmark from "./assets/heron-wordmark.svg";
 import Mark from "./ui/Mark";
 import SettingsSheet from "./ui/SettingsSheet";
 import SyncProgressPanel from "./ui/SyncProgressPanel";
@@ -92,6 +93,13 @@ export default function App() {
   const [showDone, setShowDone] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>("updated");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
+  const [fontScale, setFontScale] = useState(() => {
+    try {
+      return Number(localStorage.getItem("heron.fontScale")) || 1;
+    } catch {
+      return 1;
+    }
+  });
   const [syncProgress, setSyncProgress] = useState<SyncProgress | null>(null);
   const [lastSyncAt, setLastSyncAt] = useState<number | null>(() => {
     try {
@@ -222,6 +230,16 @@ export default function App() {
       if (timer) window.clearTimeout(timer);
     };
   }, []);
+
+  useEffect(() => {
+    document.documentElement.style.setProperty("--font-scale", String(fontScale));
+    const onFontScale = (event: Event) => {
+      const value = Number((event as CustomEvent).detail);
+      if (Number.isFinite(value) && value > 0) setFontScale(value);
+    };
+    window.addEventListener("heron:font-scale", onFontScale);
+    return () => window.removeEventListener("heron:font-scale", onFontScale);
+  }, [fontScale]);
 
   useEffect(() => {
     if (!syncPanelOpen) return;
@@ -544,9 +562,11 @@ export default function App() {
           </button>
         </div>
 
-        <div className="brand" data-tauri-drag-region>
+        <div className="brand" role="img" aria-label="Heron" data-tauri-drag-region>
           <Mark size={22} />
-          {!collapsed && <span>Heron</span>}
+          {!collapsed && (
+            <img src={heronWordmark} width={66} height={14} alt="" draggable={false} data-tauri-drag-region />
+          )}
         </div>
 
 

@@ -16,6 +16,7 @@
   --r2: 10px;
   --ease: cubic-bezier(0.23, 1, 0.32, 1);
   color-scheme: dark;
+  --font-scale: 1;
 }
 
 * {
@@ -76,7 +77,7 @@ button {
   align-items: center;
   gap: 8px;
   padding: 14px 16px;
-  font-size: 10px;
+  font-size: calc(10px * var(--font-scale, 1));
   letter-spacing: 0.13em;
   text-transform: uppercase;
   color: var(--t3);
@@ -87,7 +88,7 @@ button {
   flex: 1;
   padding: 16px;
   color: var(--t4);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
 }
 
 .sidebar {
