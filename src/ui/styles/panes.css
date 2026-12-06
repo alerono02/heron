@@ -1664,7 +1664,7 @@
 
 /* Одна шапка на список и карточку; «ЗАДАЧА» больше нет. */
 .app {
-  grid-template-rows: 46px minmax(0, 1fr);
+  grid-template-rows: 46px minmax(0, 1fr) 40px;
 }
 .sidebar {
   grid-column: 1;

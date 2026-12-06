@@ -1237,3 +1237,36 @@
   0%, 100% { opacity: 1; }
   50% { opacity: 0.3; }
 }
+
+/* Нижняя панель на всю ширину приложения. */
+.app-statusbar {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 12px;
+  min-width: 0;
+  background: var(--surface);
+  border-top: 1px solid var(--line2);
+}
+.app-statusbar .sync-state {
+  padding: 4px 4px;
+}
+.statusbar-toggles {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.statusbar-settings {
+  margin-left: auto;
+  flex: none;
+}
+.sync-pop {
+  bottom: 48px;
+  left: 12px;
+}
+.app.collapsed .sync-pop {
+  left: 12px;
+}

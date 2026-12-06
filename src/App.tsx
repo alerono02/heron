@@ -558,95 +558,6 @@ export default function App() {
           </div>
         )}
 
-        <div className="side-toolbar">
-          <button
-            className={`sync-state ${syncTone}`}
-            onClick={() => setSyncPanelOpen((v) => !v)}
-            title={syncProgress?.detail || syncLabel}
-            aria-expanded={syncPanelOpen}
-            aria-label={syncLabel}
-          >
-            <span className={`sync-dot ${syncTone}`} aria-hidden="true" />
-            {!collapsed && <span className="sync-state-label">{syncLabel}</span>}
-          </button>
-          <div className="side-toolbar-toggles">
-            <button
-              className={`toolbar-toggle ${onlyMine ? "on" : ""}`}
-              onClick={() => setOnlyMine((v) => !v)}
-              title={onlyMine ? "Показать задачи всех исполнителей" : "Показать только мои задачи"}
-              aria-pressed={onlyMine}
-            >
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path
-                  d="M2.5 5.2l1.8 1.8L8 3.4M2.5 11.2l1.8 1.8L8 9.4M9.6 6h4M9.6 12h4"
-                  stroke="currentColor"
-                  strokeWidth="1.3"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-              {!collapsed && <span>Мои</span>}
-            </button>
-            <button
-              className={`toolbar-toggle ${showDone ? "on" : ""}`}
-              onClick={() => setShowDone((v) => !v)}
-              title={showDone ? "Скрыть закрытые задачи" : "Показать закрытые задачи"}
-              aria-pressed={showDone}
-            >
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path
-                  d="M2 8s2.2-4 6-4 6 4 6 4-2.2 4-6 4-6-4-6-4Z"
-                  stroke="currentColor"
-                  strokeWidth="1.3"
-                  strokeLinejoin="round"
-                />
-                <circle cx="8" cy="8" r="1.8" stroke="currentColor" strokeWidth="1.3" />
-              </svg>
-              {!collapsed && <span>Закрытые</span>}
-              {!collapsed && doneCount > 0 && <span className="toolbar-count">{doneCount}</span>}
-            </button>
-          </div>
-          <button
-            className="icon-btn side-settings"
-            onClick={() => setSettingsOpen(true)}
-            title="Настройки"
-            aria-label="Настройки"
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.8" />
-              <path
-                d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
-        </div>
-
-        {syncPanelOpen && (
-          <div className="sync-pop" ref={syncPanelRef} role="dialog" aria-label="Синхронизация">
-            <div className="sync-pop-head">
-              <span>Синхронизация</span>
-              <button onClick={() => setSyncPanelOpen(false)} aria-label="Закрыть">
-                ×
-              </button>
-            </div>
-            {syncProgress && syncProgress.steps.length > 0 ? (
-              <SyncProgressPanel progress={syncProgress} />
-            ) : (
-              <div className="sync-pop-empty">{status || "Пока не было синхронизации."}</div>
-            )}
-            <button
-              className="btn primary sync-pop-action"
-              onClick={sync}
-              disabled={busy}
-            >
-              {busy ? "Синхронизация…" : "Синхронизировать"}
-            </button>
-          </div>
-        )}
       </aside>
 
       <header className="app-toolbar">
@@ -776,6 +687,95 @@ export default function App() {
         />
       </section>
 
+        <div className="app-statusbar">
+          <button
+            className={`sync-state ${syncTone}`}
+            onClick={() => setSyncPanelOpen((v) => !v)}
+            title={syncProgress?.detail || syncLabel}
+            aria-expanded={syncPanelOpen}
+            aria-label={syncLabel}
+          >
+            <span className={`sync-dot ${syncTone}`} aria-hidden="true" />
+            <span className="sync-state-label">{syncLabel}</span>
+          </button>
+          <div className="statusbar-toggles">
+            <button
+              className={`toolbar-toggle ${onlyMine ? "on" : ""}`}
+              onClick={() => setOnlyMine((v) => !v)}
+              title={onlyMine ? "Показать задачи всех исполнителей" : "Показать только мои задачи"}
+              aria-pressed={onlyMine}
+            >
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path
+                  d="M2.5 5.2l1.8 1.8L8 3.4M2.5 11.2l1.8 1.8L8 9.4M9.6 6h4M9.6 12h4"
+                  stroke="currentColor"
+                  strokeWidth="1.3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <span>Мои</span>
+            </button>
+            <button
+              className={`toolbar-toggle ${showDone ? "on" : ""}`}
+              onClick={() => setShowDone((v) => !v)}
+              title={showDone ? "Скрыть закрытые задачи" : "Показать закрытые задачи"}
+              aria-pressed={showDone}
+            >
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path
+                  d="M2 8s2.2-4 6-4 6 4 6 4-2.2 4-6 4-6-4-6-4Z"
+                  stroke="currentColor"
+                  strokeWidth="1.3"
+                  strokeLinejoin="round"
+                />
+                <circle cx="8" cy="8" r="1.8" stroke="currentColor" strokeWidth="1.3" />
+              </svg>
+              <span>Закрытые</span>
+              {doneCount > 0 && <span className="toolbar-count">{doneCount}</span>}
+            </button>
+          </div>
+          <button
+            className="icon-btn statusbar-settings"
+            onClick={() => setSettingsOpen(true)}
+            title="Настройки"
+            aria-label="Настройки"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.8" />
+              <path
+                d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+        </div>
+
+        {syncPanelOpen && (
+          <div className="sync-pop" ref={syncPanelRef} role="dialog" aria-label="Синхронизация">
+            <div className="sync-pop-head">
+              <span>Синхронизация</span>
+              <button onClick={() => setSyncPanelOpen(false)} aria-label="Закрыть">
+                ×
+              </button>
+            </div>
+            {syncProgress && syncProgress.steps.length > 0 ? (
+              <SyncProgressPanel progress={syncProgress} />
+            ) : (
+              <div className="sync-pop-empty">{status || "Пока не было синхронизации."}</div>
+            )}
+            <button
+              className="btn primary sync-pop-action"
+              onClick={sync}
+              disabled={busy}
+            >
+              {busy ? "Синхронизация…" : "Синхронизировать"}
+            </button>
+          </div>
+        )}
       {settingsOpen && (
         <SettingsSheet
           knownBoards={knownBoards}
