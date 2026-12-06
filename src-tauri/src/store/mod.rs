@@ -816,6 +816,7 @@ fn looks_like_wiki(text: &str) -> bool {
             || line.starts_with("> ")
             || line.starts_with("* ")
             || line.starts_with("# ")
+            || line.starts_with('|')
             || (line.contains('[') && line.contains('|') && line.contains(']'))
     })
 }
