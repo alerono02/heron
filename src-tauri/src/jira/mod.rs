@@ -623,7 +623,7 @@ pub fn parse_issue_value(
     })
 }
 
-fn epic_color_hex(raw: &str) -> Option<String> {
+pub fn epic_color_hex(raw: &str) -> Option<String> {
     let n = raw.trim().strip_prefix("ghx-label-")?.parse::<u8>().ok()?;
     let color = match n {
         1 => "#4bade8",
