@@ -175,6 +175,7 @@ async fn sync_all() -> Result<Vec<SyncReport>, String> {
         let token = match secrets::load_token(&project.id) {
             Ok(t) => t,
             Err(e) => {
+                crate::progress::mark_failed("tokens", e.to_string());
                 jobs.push(Job {
                     project_id: project.id.clone(),
                     me: String::new(),
