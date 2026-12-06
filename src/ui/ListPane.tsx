@@ -70,6 +70,8 @@ export default function ListPane({
   loading = false,
   error = null,
   onRetry,
+  emptyTitle,
+  emptyText,
 }: {
   rows: TaskRow[];
   selected: string | null;
@@ -79,6 +81,8 @@ export default function ListPane({
   loading?: boolean;
   error?: string | null;
   onRetry?: () => void;
+  emptyTitle?: string;
+  emptyText?: string;
 }) {
   useEffect(() => {
     if (!selected) return;
@@ -114,10 +118,10 @@ export default function ListPane({
   if (!rows.length) {
     return (
       <div className="empty">
-        <b>{query ? "Ничего не нашлось" : "Здесь пусто"}</b>
+        <b>{query ? "Ничего не нашлось" : emptyTitle ?? "Здесь пусто"}</b>
         {query
           ? "Попробуй другой запрос или сбрось поиск."
-          : "На этой доске нет задач, назначенных на тебе."}
+          : emptyText ?? "На этой доске нет задач, назначенных на тебе."}
       </div>
     );
   }

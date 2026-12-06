@@ -1277,3 +1277,34 @@
 .app.collapsed .sync-pop {
   left: 12px;
 }
+
+.review-section {
+  border-top: 1px solid var(--line2);
+  margin-top: 6px;
+  padding-top: 8px !important;
+}
+.review-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 4px 6px !important;
+  border-radius: 6px;
+  color: var(--t3);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: left;
+}
+.review-head:hover {
+  color: var(--t1);
+  background: var(--raise);
+}
+.review-head.on {
+  color: var(--t1);
+  background: var(--raise2);
+}
+.review-head .count {
+  letter-spacing: 0;
+  text-transform: none;
+}

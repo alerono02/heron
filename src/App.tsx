@@ -348,7 +348,7 @@ export default function App() {
   const listTitle = appliedQuery
     ? "Поиск"
     : showReview
-      ? "Ревью"
+      ? "Ожидают ревью"
       : board
         ? boardName ?? "Доска"
         : jira
@@ -540,21 +540,24 @@ export default function App() {
                       ))}
               </div>
             ))}
-            {review.length > 0 && (
-              <button
-                className={`nav-item ${showReview ? "on" : ""}`}
-                onClick={() => {
-                  setShowReview(true);
-                  setProject(null);
-                  setJira(null);
-                  setBoard(null);
-                }}
-              >
-                <span className="dot" />
-                <span>Ревью</span>
-                <span className="count">{review.length}</span>
-              </button>
-            )}
+          </div>
+        )}
+
+        {!collapsed && (
+          <div className="side-section review-section">
+            <button
+              className={`side-head review-head ${showReview ? "on" : ""}`}
+              onClick={() => {
+                setShowReview(true);
+                setProject(null);
+                setJira(null);
+                setBoard(null);
+              }}
+              aria-pressed={showReview}
+            >
+              <span>Ожидают ревью</span>
+              <span className="count">{review.length}</span>
+            </button>
           </div>
         )}
 
@@ -636,6 +639,12 @@ export default function App() {
                 loading={loading}
                 error={loadError}
                 onRetry={load}
+                emptyTitle={showReview ? "Нет задач на ревью" : undefined}
+                emptyText={
+                  showReview
+                    ? "Открытых MR, которые ждут вашего ревью, пока нет."
+                    : undefined
+                }
               />
             </>
           )}
