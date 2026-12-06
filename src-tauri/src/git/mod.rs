@@ -90,7 +90,7 @@ pub fn find_refs(repo: &PathBuf, key: &str) -> Result<Refs> {
         repo,
         &["log", "--all", &format!("--grep={key}"), "--format=%H%x09%s%x09%aI", "-n", "20"],
     )?;
-    let commits = log_out
+    let mut commits: Vec<Commit> = log_out
         .lines()
         .filter(|l| !l.trim().is_empty())
         .filter_map(|line| {
@@ -101,6 +101,29 @@ pub fn find_refs(repo: &PathBuf, key: &str) -> Result<Refs> {
             Some(Commit { sha, msg, date })
         })
         .collect();
+
+    // Ветка может быть названа по ключу, а сообщение коммита — нет.
+    // Показываем хотя бы верхушку такой ветки.
+    for branch in &branches {
+        let Ok(tip) = git(repo, &["log", "-1", "--format=%H%x09%s%x09%aI", branch]) else {
+            continue;
+        };
+        let line = tip.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let mut parts = line.splitn(3, '\t');
+        let Some(sha) = parts.next() else { continue };
+        let Some(msg) = parts.next() else { continue };
+        let Some(date) = parts.next() else { continue };
+        if !commits.iter().any(|c| c.sha == sha) {
+            commits.push(Commit {
+                sha: sha.to_string(),
+                msg: msg.to_string(),
+                date: date.to_string(),
+            });
+        }
+    }
 
     Ok(Refs { branches, commits })
 }

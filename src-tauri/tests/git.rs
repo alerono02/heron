@@ -62,3 +62,12 @@ fn discovers_clones_inside_workspace_folder() {
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn branch_tip_is_shown_even_when_commit_has_no_key() {
+    let repo = temp_repo("branch-tip", &[("feature/ABC-777", "feat: no key in message")]);
+    let refs = find_refs(&repo, "ABC-777").unwrap();
+    assert_eq!(refs.branches, vec!["feature/ABC-777"]);
+    assert_eq!(refs.commits.len(), 1);
+    assert_eq!(refs.commits[0].msg, "feat: no key in message");
+}
