@@ -94,7 +94,7 @@ function Card({
         ) : (
           <>
             <span className={`dot-st ${row.status_category}`} />
-            <span>{row.status}</span>
+            <span className={`st st-${row.status_category}`}>{row.status}</span>
             <span className="kcard-none">кода нет</span>
           </>
         )}

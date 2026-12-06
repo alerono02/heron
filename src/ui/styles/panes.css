@@ -1816,3 +1816,33 @@
 .kcard-person {
   color: var(--t1);
 }
+
+/* Текущий статус — самый заметный элемент. */
+.st {
+  font-weight: 800;
+}
+.stbtn {
+  font-weight: 900;
+  border-color: var(--line2);
+}
+.stbtn.st-todo {
+  color: #d3d3dc;
+  background: rgba(143, 143, 153, 0.12);
+  border-color: rgba(143, 143, 153, 0.28);
+}
+.stbtn.st-progress {
+  color: #c3d5f5;
+  background: rgba(147, 176, 224, 0.15);
+  border-color: rgba(147, 176, 224, 0.38);
+}
+.stbtn.st-done {
+  color: #9fe5b9;
+  background: rgba(122, 211, 164, 0.13);
+  border-color: rgba(122, 211, 164, 0.34);
+}
+.kcard-meta .st {
+  font-weight: 700;
+}
+.stbtn .st {
+  font-weight: 900;
+}
