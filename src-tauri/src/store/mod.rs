@@ -45,6 +45,7 @@ pub struct TaskRow {
     pub title: String,
     pub status: String,
     pub status_category: String,
+    pub issue_type: Option<String>,
     pub updated: String,
     pub has_branch: bool,
     /// Сколько коммитов по ключу нашлось в клоне.
@@ -158,6 +159,14 @@ impl Store {
         if has_epic_color == 0 {
             conn.execute_batch("ALTER TABLE task ADD COLUMN epic_color TEXT")?;
         }
+        let has_issue_type: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('task') WHERE name = 'issue_type'",
+            [],
+            |r| r.get(0),
+        )?;
+        if has_issue_type == 0 {
+            conn.execute_batch("ALTER TABLE task ADD COLUMN issue_type TEXT")?;
+        }
         let has_event_blocks: i64 = conn.query_row(
             "SELECT COUNT(*) FROM pragma_table_info('event') WHERE name = 'blocks_json'",
             [],
@@ -174,7 +183,7 @@ impl Store {
         {
             let mut stmt = conn.prepare(
                 "SELECT id, fields_json FROM task
-                 WHERE (priority IS NULL OR epic_color IS NULL OR epic_key IS NULL)
+                 WHERE (priority IS NULL OR epic_color IS NULL OR epic_key IS NULL OR issue_type IS NULL)
                    AND fields_json <> ''",
             )?;
             let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
@@ -205,6 +214,16 @@ impl Store {
                 conn.execute(
                     "UPDATE task SET epic_color = ?1 WHERE id = ?2",
                     rusqlite::params![color, id],
+                )?;
+            }
+            if let Some(issue_type) = value
+                .get("f")
+                .and_then(|f| f.get("issuetype"))
+                .and_then(|v| v.as_str())
+            {
+                conn.execute(
+                    "UPDATE task SET issue_type = ?1 WHERE id = ?2",
+                    rusqlite::params![issue_type, id],
                 )?;
             }
             if let Some(epic_key) = value
@@ -253,8 +272,8 @@ impl Store {
             "INSERT INTO task (id, project_id, jira_key, summary, status, status_category,
                                description, description_blocks, assignee, reporter, updated_at,
                                epic_key, epic_summary, is_mine, fields_json, due_at, jira_project,
-                               priority, epic_color)
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19)
+                               priority, epic_color, issue_type)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20)
              ON CONFLICT(id) DO UPDATE SET
                summary=excluded.summary, status=excluded.status,
                status_category=excluded.status_category, description=excluded.description,
@@ -264,7 +283,7 @@ impl Store {
                epic_summary=excluded.epic_summary, is_mine=excluded.is_mine,
                fields_json=excluded.fields_json, due_at=excluded.due_at,
                jira_project=excluded.jira_project, priority=excluded.priority,
-               epic_color=excluded.epic_color",
+               epic_color=excluded.epic_color, issue_type=excluded.issue_type",
             params![
                 id,
                 project_id,
@@ -285,6 +304,7 @@ impl Store {
                 issue.project_key,
                 priority_of(issue),
                 issue.epic_color,
+                issue.issue_type,
             ],
         )?;
         self.replace_comments(&id, &issue.comments)?;
@@ -308,7 +328,7 @@ impl Store {
 
     pub fn list_tasks(&self, filter: TaskFilter) -> Result<Vec<TaskRow>> {
         let mut sql = String::from(
-            "SELECT t.id, t.jira_key, t.project_id, t.summary, t.status, t.status_category,
+            "SELECT t.id, t.jira_key, t.project_id, t.summary, t.status, t.status_category, t.issue_type,
                     t.updated_at, t.is_mine,
                     (SELECT COUNT(*) FROM link l WHERE l.task_id = t.id AND l.kind = 'branch'),
                     (SELECT COUNT(*) FROM link l WHERE l.task_id = t.id AND l.kind = 'commit'),
@@ -349,7 +369,7 @@ impl Store {
         let mut stmt = self.conn.prepare(&sql)?;
         let rows = stmt
             .query_map(rusqlite::params_from_iter(args), |r| {
-                let mr: Option<String> = r.get(10)?;
+                let mr: Option<String> = r.get(11)?;
                 let (mr_num, mr_target) = match mr {
                     Some(spec) => {
                         let mut parts = spec.splitn(2, ' ');
@@ -367,19 +387,20 @@ impl Store {
                     title: r.get(3)?,
                     status: r.get(4)?,
                     status_category: r.get(5)?,
-                    updated: r.get(6)?,
-                    is_mine: r.get::<_, i64>(7)? == 1,
-                    has_branch: r.get::<_, i64>(8)? > 0,
-                    commit_count: r.get::<_, i64>(9)? as usize,
+                    issue_type: r.get(6)?,
+                    updated: r.get(7)?,
+                    is_mine: r.get::<_, i64>(8)? == 1,
+                    has_branch: r.get::<_, i64>(9)? > 0,
+                    commit_count: r.get::<_, i64>(10)? as usize,
                     mr_num,
                     mr_target,
-                    branch: r.get(11)?,
+                    branch: r.get(12)?,
                     activity: Vec::new(),
-                    boards: split_boards(r.get::<_, Option<String>>(12)?),
-                    due: r.get(13)?,
-                    jira_project: r.get(14)?,
-                    assignee: r.get(15)?,
-                    priority: r.get(16)?,
+                    boards: split_boards(r.get::<_, Option<String>>(13)?),
+                    due: r.get(14)?,
+                    jira_project: r.get(15)?,
+                    assignee: r.get(16)?,
+                    priority: r.get(17)?,
                 })
             })?
             .collect::<std::result::Result<Vec<_>, _>>()?;
@@ -479,6 +500,7 @@ impl Store {
                         title: r.get(3)?,
                         status: r.get(4)?,
                         status_category: r.get(5)?,
+                        issue_type: None,
                         updated: r.get(6)?,
                         is_mine: r.get::<_, i64>(7)? == 1,
                         has_branch: false,
@@ -660,7 +682,7 @@ impl Store {
     /// Чужие MR в интеграционную ветку — то, что ждёт моего ревью.
     pub fn review_tasks(&self) -> Result<Vec<TaskRow>> {
         let mut stmt = self.conn.prepare(
-            "SELECT t.id, t.jira_key, t.project_id, t.summary, t.status, t.status_category,
+            "SELECT t.id, t.jira_key, t.project_id, t.summary, t.status, t.status_category, t.issue_type,
                     t.updated_at, t.is_mine,
                     (SELECT COUNT(*) FROM link l WHERE l.task_id = t.id AND l.kind = 'branch'),
                     (SELECT COUNT(*) FROM link l WHERE l.task_id = t.id AND l.kind = 'commit'),
@@ -675,7 +697,7 @@ impl Store {
         )?;
         let rows = stmt
             .query_map([], |r| {
-                let mr: Option<String> = r.get(10)?;
+                let mr: Option<String> = r.get(11)?;
                 let (mr_num, mr_target) = match mr {
                     Some(spec) => {
                         let mut parts = spec.splitn(2, ' ');
@@ -690,19 +712,20 @@ impl Store {
                     title: r.get(3)?,
                     status: r.get(4)?,
                     status_category: r.get(5)?,
-                    updated: r.get(6)?,
-                    is_mine: r.get::<_, i64>(7)? == 1,
-                    has_branch: r.get::<_, i64>(8)? > 0,
-                    commit_count: r.get::<_, i64>(9)? as usize,
+                    issue_type: r.get(6)?,
+                    updated: r.get(7)?,
+                    is_mine: r.get::<_, i64>(8)? == 1,
+                    has_branch: r.get::<_, i64>(9)? > 0,
+                    commit_count: r.get::<_, i64>(10)? as usize,
                     mr_num,
                     mr_target,
-                    branch: r.get(11)?,
+                    branch: r.get(12)?,
                     activity: Vec::new(),
-                    boards: split_boards(r.get::<_, Option<String>>(12)?),
-                    due: r.get(13)?,
-                    jira_project: r.get(14)?,
-                    assignee: r.get(15)?,
-                    priority: r.get(16)?,
+                    boards: split_boards(r.get::<_, Option<String>>(13)?),
+                    due: r.get(14)?,
+                    jira_project: r.get(15)?,
+                    assignee: r.get(16)?,
+                    priority: r.get(17)?,
                 })
             })?
             .collect::<std::result::Result<Vec<_>, _>>()?;

@@ -9,6 +9,7 @@ fn issue(key: &str, status: &str, category: &str) -> JiraIssue {
         summary: format!("Задача {key}"),
         status: status.into(),
         status_category: category.into(),
+        issue_type: None,
         description: String::new(),
         description_blocks: Vec::new(),
         updated: "2026-12-05T10:00:00.000+0300".into(),

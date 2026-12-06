@@ -2276,3 +2276,26 @@ body.popover-mode #root {
   color: #9fbfff;
   font-size: 10px;
 }
+
+.row-top .type-icon {
+  flex: none;
+  align-self: center;
+  margin-top: 1px;
+}
+.kcard-keyrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.kcard-keyrow .kcard-key {
+  min-width: 0;
+}
+.jf-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.jf-v .type-icon {
+  flex: none;
+}

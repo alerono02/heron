@@ -67,10 +67,20 @@ const demoPeople: Record<string, [string, string]> = {
   "OIL-10": ["Владимир Подъяпольский", "Low"],
   "PH-3": ["Анна Ширшова", "Medium"],
 };
+const demTypes: Record<string, string> = {
+  "ABC-412": "Ошибка",
+  "ABC-390": "Задача",
+  "ABC-401": "Задача",
+  "ABC-380": "История",
+  "PLAVNO-501": "Feature",
+  "OIL-10": "Задача",
+  "PH-3": "Задача",
+};
 for (const row of demoRows) {
   const [assignee, priority] = demoPeople[row.key] ?? [];
   row.assignee = assignee ?? null;
   row.priority = priority ?? null;
+  row.issue_type = demTypes[row.key] ?? null;
 }
 
 const demoDetail = (id: string): TaskDetail => ({
@@ -449,6 +459,7 @@ export interface TaskRow {
   title: string;
   status: string;
   status_category: string;
+  issue_type?: string | null;
   updated: string;
   has_branch: boolean;
   /** Сколько коммитов по ключу нашлось в клоне. */

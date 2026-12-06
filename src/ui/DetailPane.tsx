@@ -10,6 +10,8 @@ import {
 } from "../api";
 import Composer from "./Composer";
 import Avatar from "./Avatar";
+import IssueTypeIcon from "./IssueTypeIcon";
+import PriorityTag from "./PriorityTag";
 import Description, { blocksText, plainBlocks } from "./Description";
 import { groupCodeLinks, mrLabel, mrStateLabel, relativeAge } from "./code-links";
 import { plural } from "./ListHeader";
@@ -425,6 +427,15 @@ export default function DetailPane({
                       </span>
                       <span className="epic-field-key">{v}</span>
                     </button>
+                  ) : k === "issuetype" || /^тип/i.test(name) ? (
+                    <span className="jf-v jf-type" title={v}>
+                      <IssueTypeIcon type={v} />
+                      {v}
+                    </span>
+                  ) : k === "priority" || /приоритет/i.test(name) ? (
+                    <span className="jf-v">
+                      <PriorityTag value={v} />
+                    </span>
                   ) : (
                     <span className="jf-v" title={v}>
                       {["reporter", "creator", "assignee"].includes(k) ||

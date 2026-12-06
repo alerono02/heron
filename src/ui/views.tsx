@@ -3,6 +3,7 @@ import { jiraColor, jiraLabel } from "./ListPane";
 import { plural } from "./ListHeader";
 import PriorityTag from "./PriorityTag";
 import Avatar from "./Avatar";
+import IssueTypeIcon from "./IssueTypeIcon";
 
 type Projects = { id: string; name?: string; color?: string | null }[];
 
@@ -65,11 +66,14 @@ function Card({
 }) {
   return (
     <button className={`kcard ${row.id === selected ? "on" : ""}`} onClick={() => onSelect(row.id)}>
-      <span
-        className="kcard-key"
-        style={{ color: jiraColor(row.jira_project || row.project_id, projects) }}
-      >
-        {row.key}
+      <span className="kcard-keyrow">
+        <IssueTypeIcon type={row.issue_type} />
+        <span
+          className="kcard-key"
+          style={{ color: jiraColor(row.jira_project || row.project_id, projects) }}
+        >
+          {row.key}
+        </span>
       </span>
       <span className="kcard-title">{row.title}</span>
       <span className="kcard-who">

@@ -3,6 +3,7 @@ import type { TaskRow } from "../api";
 import { commitCountLabel, relativeAge } from "./code-links";
 import PriorityTag from "./PriorityTag";
 import Avatar from "./Avatar";
+import IssueTypeIcon from "./IssueTypeIcon";
 
 export function formatMeta(row: TaskRow): string {
   if (row.mr_num) return `${row.mr_num} → ${row.mr_target ?? "?"}`;
@@ -143,6 +144,7 @@ export default function ListPane({
               onClick={() => onSelect(row.id)}
             >
               <span className="row-top">
+                <IssueTypeIcon type={row.issue_type} />
                 <span
                   className="k"
                   style={{

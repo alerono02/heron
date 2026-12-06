@@ -93,6 +93,7 @@ pub struct JiraIssue {
     pub summary: String,
     pub status: String,
     pub status_category: String,
+    pub issue_type: Option<String>,
     pub description: String,
     /// То же описание, но структурой: заголовки, списки, код, ссылки.
     pub description_blocks: Vec<Block>,
@@ -549,6 +550,12 @@ pub fn parse_issue_value(
     }
     .to_string();
 
+    let issue_type = f
+        .get("issuetype")
+        .and_then(|v| v.get("name").or_else(|| v.get("displayName")))
+        .and_then(|v| v.as_str())
+        .map(str::to_string);
+
     let (description, description_blocks) = match f.get("description") {
         Some(Value::String(s)) => {
             let text = s.replace("\r\n", "\n");
@@ -668,6 +675,7 @@ pub fn parse_issue_value(
             .to_string(),
         status,
         status_category,
+        issue_type,
         description,
         description_blocks,
         updated: f
