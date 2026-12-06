@@ -72,6 +72,31 @@ const NOTIFY_DEFAULT: Notify = {
 type Ai = { endpoint: string; model: string; key: string };
 type Perms = { readFiles: boolean; sendDiff: boolean; askBefore: boolean };
 
+function StepIcon({ status }: { status: string }) {
+  if (status === "running") return <span className="sync-spinner" aria-hidden="true" />;
+  if (status === "done") {
+    return (
+      <svg className="sync-step-icon done" viewBox="0 0 16 16" aria-hidden="true">
+        <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeWidth="1.4" />
+        <path d="m4.6 8.2 2.2 2.2 4.5-4.8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (status === "failed") {
+    return (
+      <svg className="sync-step-icon failed" viewBox="0 0 16 16" aria-hidden="true">
+        <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeWidth="1.4" />
+        <path d="m5.5 5.5 5 5m0-5-5 5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  return (
+    <svg className="sync-step-icon queued" viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.4" />
+    </svg>
+  );
+}
+
 const AI_DEFAULT: Ai = { endpoint: "", model: "", key: "" };
 const PERMS_DEFAULT: Perms = { readFiles: true, sendDiff: true, askBefore: true };
 
@@ -529,10 +554,15 @@ export default function SettingsSheet({
                   </button>
                 </div>
 
-                {syncProgress &&
-                  (syncProgress.running || syncProgress.stage === "Ошибка") && (
+                {syncProgress && syncProgress.steps.length > 0 && (
                     <div
-                      className={`sync-live${syncProgress.running ? "" : " is-error"}`}
+                      className={`sync-live${
+                        !syncProgress.running &&
+                        (syncProgress.stage === "Ошибка" ||
+                          syncProgress.stage === "Готово с ошибкой")
+                          ? " is-error"
+                          : ""
+                      }`}
                       role="status"
                       aria-live="polite"
                     >
@@ -551,6 +581,16 @@ export default function SettingsSheet({
                             }}
                           />
                         </div>
+                      )}
+                      {(syncProgress.steps ?? []).length > 0 && (
+                        <ul className="sync-steps">
+                          {syncProgress.steps.map((step) => (
+                            <li className={`sync-step ${step.status}`} key={step.id}>
+                              <StepIcon status={step.status} />
+                              <span>{step.label}</span>
+                            </li>
+                          ))}
+                        </ul>
                       )}
                     </div>
                   )}

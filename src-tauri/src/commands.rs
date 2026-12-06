@@ -123,6 +123,13 @@ pub async fn sync_now() -> Result<Vec<SyncReport>, String> {
     crate::progress::start();
     let result = sync_all().await;
     match &result {
+        Ok(reports) if reports.iter().any(|r| r.error.is_some()) => {
+            let error = reports
+                .iter()
+                .find_map(|r| r.error.clone())
+                .unwrap_or_else(|| "Синхронизация завершилась с ошибкой".into());
+            crate::progress::fail(error);
+        }
         Ok(reports) => crate::progress::finish(
             format!(
                 "Обновлено {} из {} задач",
@@ -147,8 +154,9 @@ async fn sync_all() -> Result<Vec<SyncReport>, String> {
     let mut jobs = Vec::new();
     let mut fetched: std::collections::HashMap<String, Vec<String>> =
         std::collections::HashMap::new();
+    let mut jira_error: Option<String> = None;
     let project_count = settings.projects.len() as u32;
-    crate::progress::set("Jira", "Запрашиваю проекты", 0, project_count);
+    crate::progress::step("tokens", "Читаю токены", 0, project_count);
     for project in &settings.projects {
         let key = project.project_key.trim().to_uppercase();
         if !key.is_empty() {
@@ -158,8 +166,8 @@ async fn sync_all() -> Result<Vec<SyncReport>, String> {
         }
     }
     for (index, project) in settings.projects.iter_mut().enumerate() {
-        crate::progress::set(
-            "Ключ",
+        crate::progress::step(
+            "tokens",
             format!("Читаю токен: {}", project.name),
             index as u32,
             project_count,
@@ -175,23 +183,40 @@ async fn sync_all() -> Result<Vec<SyncReport>, String> {
                 continue;
             }
         };
-        crate::progress::set(
-            "Jira",
+        crate::progress::step(
+            "jira",
             format!("Запрос: {}", project.name),
             index as u32,
             project_count,
         );
         let client = JiraClient::new(project, token);
-        let me = client.myself().await.unwrap_or_default();
-        let result = client
-            .search(&crate::settings::effective_jql(project), ISSUE_FIELDS)
-            .await
-            .map_err(|e| e.to_string());
+        let me = tokio::time::timeout(
+            std::time::Duration::from_secs(12),
+            client.myself(),
+        )
+        .await
+        .ok()
+        .and_then(|r| r.ok())
+        .unwrap_or_default();
+        let jql = crate::settings::effective_jql(project);
+        let result = match tokio::time::timeout(
+            std::time::Duration::from_secs(45),
+            client.search(&jql, ISSUE_FIELDS),
+        )
+        .await
+        {
+            Ok(r) => r.map_err(|e| e.to_string()),
+            Err(_) => Err("Jira не ответила за 45 секунд".into()),
+        };
         if let Ok(issues) = &result {
             fetched.insert(
                 project.id.clone(),
                 issues.iter().map(|issue| issue.key.clone()).collect(),
             );
+        } else if let Err(e) = &result {
+            if jira_error.is_none() {
+                jira_error = Some(e.clone());
+            }
         }
 
         jobs.push(Job {
@@ -200,7 +225,10 @@ async fn sync_all() -> Result<Vec<SyncReport>, String> {
             result,
         });
     }
-    crate::progress::set("База", "Сохраняю задачи и комментарии", 0, 0);
+    if let Some(error) = jira_error {
+        crate::progress::mark_failed("jira", error);
+    }
+    crate::progress::step("db", "Сохраняю задачи и комментарии", 0, 0);
     let reports = {
         let store = open_store()?;
         sync_many(&store, jobs)
@@ -222,8 +250,8 @@ async fn sync_all() -> Result<Vec<SyncReport>, String> {
         if project.repos.is_empty() {
             continue;
         }
-        crate::progress::set(
-            "Git",
+        crate::progress::step(
+            "git",
             format!("Поиск кода: {}", project.name),
             index as u32,
             project_count,

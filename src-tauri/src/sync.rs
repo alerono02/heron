@@ -124,8 +124,8 @@ pub async fn collect_for_repos(
                 .file_name()
                 .and_then(|name| name.to_str())
                 .unwrap_or("репозиторий");
-            crate::progress::set(
-                "Git",
+            crate::progress::step(
+                "git",
                 format!("Клон {name} ({}/{clone_count})", index + 1),
                 index as u32,
                 clone_count,
@@ -157,7 +157,7 @@ pub async fn collect_for_repos(
                 (provider, refs.branches.first(), source.get(&key))
             {
                 if let Some(remote) = crate::git::remote_url(path) {
-                    crate::progress::set("GitLab", format!("Проверяю MR: {branch}"), 0, 0);
+                    crate::progress::step("gitlab", format!("Проверяю MR: {branch}"), 0, 0);
                     mr = crate::git::mr::detect_mr(provider, &remote, branch, &repo.integration_branch)
                         .await
                         .unwrap_or(None);

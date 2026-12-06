@@ -1918,3 +1918,57 @@ body.popover-mode #root {
   text-overflow: clip;
   white-space: nowrap;
 }
+
+.sync-steps {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.sync-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--t3);
+}
+.sync-step.running {
+  color: var(--t1);
+  font-weight: 600;
+}
+.sync-step.done {
+  color: var(--t2);
+}
+.sync-step.failed {
+  color: #ff9d9d;
+}
+.sync-step-icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.sync-step-icon.done {
+  color: #7ad3a4;
+}
+.sync-step-icon.failed {
+  color: #ff8f8f;
+}
+.sync-step-icon.queued {
+  color: var(--t4);
+}
+.sync-spinner {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  margin: 1px;
+  border: 2px solid rgba(124, 156, 255, 0.25);
+  border-top-color: #7c9cff;
+  border-radius: 50%;
+  animation: sync-spin 0.8s linear infinite;
+}
+@keyframes sync-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
