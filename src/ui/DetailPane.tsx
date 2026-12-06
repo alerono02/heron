@@ -333,14 +333,6 @@ export default function DetailPane({
             <Avatar name={detail.assignee} size="md" />
             <span className="meta-name">{detail.assignee ?? "не назначена"}</span>
           </span>
-          {detail.reporter && detail.reporter !== detail.assignee && (
-            <>
-              <span className="mdot">·</span>
-              <span className="meta-person">
-                <span className="meta-label">Автор:</span> {detail.reporter}
-              </span>
-            </>
-          )}
           {row.updated && (
             <>
               <span className="mdot">·</span>
