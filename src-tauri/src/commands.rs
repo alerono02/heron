@@ -159,8 +159,8 @@ async fn sync_all() -> Result<Vec<SyncReport>, String> {
     }
     for (index, project) in settings.projects.iter_mut().enumerate() {
         crate::progress::set(
-            "Jira",
-            format!("Запрос: {}", project.name),
+            "Ключ",
+            format!("Читаю токен: {}", project.name),
             index as u32,
             project_count,
         );
@@ -175,6 +175,12 @@ async fn sync_all() -> Result<Vec<SyncReport>, String> {
                 continue;
             }
         };
+        crate::progress::set(
+            "Jira",
+            format!("Запрос: {}", project.name),
+            index as u32,
+            project_count,
+        );
         let client = JiraClient::new(project, token);
         let me = client.myself().await.unwrap_or_default();
         let result = client

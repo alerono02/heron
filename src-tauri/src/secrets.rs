@@ -3,19 +3,39 @@ use std::path::PathBuf;
 
 const SERVICE: &str = "heron-jira";
 
-/// В dev-сборке токен лежит файлом с правами 0600, а не в Keychain.
-///
-/// Причина: каждый `cargo build` меняет подпись бинарника, и macOS считает
-/// новый бинарник чужим для записи в связке — приложение спрашивает пароль
-/// Keychain при каждом запуске. Для релиза ключ должен быть подписан
-/// стабильным сертификатом и храниться в Keychain.
+/// Токены храним в приватном файле 0600. Keychain на неподписанной сборке
+/// после каждого `cargo build` считает бинарник чужим и может заблокировать
+/// sync на диалоге разрешения. Из Keychain мигрируем один раз, с таймаутом.
 fn dev_file(project_id: &str, suffix: &str) -> Option<PathBuf> {
-    if !cfg!(debug_assertions) {
-        return None;
-    }
     let dir = dirs::data_dir()?.join("Heron").join("secrets");
     let _ = std::fs::create_dir_all(&dir);
     Some(dir.join(format!("{project_id}{suffix}.tok")))
+}
+
+fn keychain_password(
+    service: &str,
+    project_id: &str,
+    timeout: std::time::Duration,
+) -> std::result::Result<Option<String>, SecretError> {
+    let service = service.to_string();
+    let project_id = project_id.to_string();
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let result = Entry::new(&service, &project_id)
+            .map_err(map_err)
+            .and_then(|entry| match entry.get_password() {
+                Ok(token) => Ok(Some(token)),
+                Err(keyring::Error::NoEntry) => Ok(None),
+                Err(e) => Err(map_err(e)),
+            });
+        let _ = tx.send(result);
+    });
+    match rx.recv_timeout(timeout) {
+        Ok(result) => result,
+        Err(_) => Err(SecretError::Backend(
+            "Keychain не ответил за 5 секунд — введи токен в настройках".into(),
+        )),
+    }
 }
 
 fn write_private(path: &PathBuf, value: &str) -> std::result::Result<(), SecretError> {
@@ -67,19 +87,21 @@ pub fn load_token(project_id: &str) -> std::result::Result<String, SecretError> 
         if let Ok(text) = std::fs::read_to_string(&path) {
             return Ok(text.trim().to_string());
         }
-        // одноразовая миграция: токен мог остаться в связке от прошлой сборки
-        if let Ok(token) = entry(project_id).and_then(|e| e.get_password().map_err(map_err)) {
-            let _ = write_private(&path, &token);
-            return Ok(token);
+        // одноразовая миграция из Keychain, без бесконечного ожидания диалога
+        match keychain_password(SERVICE, project_id, std::time::Duration::from_secs(5)) {
+            Ok(Some(token)) => {
+                let _ = write_private(&path, &token);
+                Ok(token)
+            }
+            Ok(None) => Err(SecretError::TokenMissing {
+                project_id: project_id.to_string(),
+            }),
+            Err(e) => Err(e),
         }
-        return Err(SecretError::TokenMissing { project_id: project_id.to_string() });
-    }
-    match entry(project_id)?.get_password() {
-        Ok(token) => Ok(token),
-        Err(keyring::Error::NoEntry) => Err(SecretError::TokenMissing {
+    } else {
+        Err(SecretError::TokenMissing {
             project_id: project_id.to_string(),
-        }),
-        Err(e) => Err(map_err(e)),
+        })
     }
 }
 
@@ -106,12 +128,20 @@ pub fn save_gitlab_token(project_id: &str, token: &str) -> std::result::Result<(
 
 pub fn load_gitlab_token(project_id: &str) -> Option<String> {
     if let Some(path) = dev_file(project_id, "-gitlab") {
-        return std::fs::read_to_string(path).ok().map(|s| s.trim().to_string());
+        if let Ok(text) = std::fs::read_to_string(path) {
+            return Some(text.trim().to_string());
+        }
+        let service = format!("{SERVICE}-gitlab");
+        if let Ok(Some(token)) =
+            keychain_password(&service, project_id, std::time::Duration::from_secs(5))
+        {
+            if let Some(path) = dev_file(project_id, "-gitlab") {
+                let _ = write_private(&path, &token);
+            }
+            return Some(token);
+        }
     }
-    Entry::new(&format!("{SERVICE}-gitlab"), project_id)
-        .ok()?
-        .get_password()
-        .ok()
+    None
 }
 
 pub fn delete_gitlab_token(project_id: &str) -> std::result::Result<(), SecretError> {
