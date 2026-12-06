@@ -22,7 +22,8 @@ const blank = (): ProjectConfig => ({
   base_url: "https://",
   auth: "cloud",
   email: "",
-  jql: "assignee = currentUser()",
+  jql: "",
+  project_key: "",
   repos: [],
   boards: [],
   color: null,
@@ -137,10 +138,12 @@ export default function SettingsSheet({
 
   const repo = (p: ProjectConfig) => p.repos[0] ?? { path: "", integration_branch: "develop" };
 
-  const boardKeys = (p: ProjectConfig) =>
-    [...new Set([...(p.subprojects ?? []).map((s) => s.key), ...(knownBoards[p.id] ?? [])])].filter(
-      Boolean,
-    );
+  const boardKeys = (p: ProjectConfig) => {
+    const all = [
+      ...new Set([...(p.subprojects ?? []).map((s) => s.key), ...(knownBoards[p.id] ?? [])]),
+    ].filter(Boolean);
+    return p.project_key ? all.filter((key) => key === p.project_key) : all;
+  };
 
   const setBoard = (
     i: number,
@@ -155,9 +158,14 @@ export default function SettingsSheet({
         : [...(settings.projects[i].subprojects ?? []), { key, ...patch }],
     });
 
+  const visibleBoards = (p: ProjectConfig) =>
+    p.project_key
+      ? p.boards.filter((b) => !b.jira_project || b.jira_project === p.project_key)
+      : p.boards;
+
   const boardName = (p: ProjectConfig) =>
-    p.boards.length
-      ? p.boards.map((b) => b.name).join(" · ")
+    visibleBoards(p).length
+      ? visibleBoards(p).map((b) => b.name).join(" · ")
       : (p.subprojects ?? [])
           .map((s) => s.name || s.key)
           .concat((knownBoards[p.id] ?? []).filter((k) => !(p.subprojects ?? []).some((s) => s.key === k)))
@@ -286,6 +294,10 @@ export default function SettingsSheet({
 
                     <div className="meta">
                       <span>
+                        <span className="k">Код</span>{" "}
+                        <span className="mono">{p.project_key || "—"}</span>
+                      </span>
+                      <span>
                         <span className="k">Jira</span> {hostOf(p.base_url)}
                       </span>
                       <span>
@@ -321,13 +333,29 @@ export default function SettingsSheet({
                     {open[p.id] && (
                       <div className="card-edit">
                         <div className="row-line">
-                          <span className="lbl">Компания</span>
+                          <span className="lbl">Название</span>
                           <input
-                            aria-label="Компания"
+                            aria-label="Название проекта"
                             value={p.name}
                             onChange={(e) => update(i, { name: e.target.value })}
                             placeholder="Плавно"
                           />
+                        </div>
+                        <div className="row-line">
+                          <span className="lbl">Код проекта</span>
+                          <input
+                            aria-label="Код проекта Jira"
+                            value={p.project_key ?? ""}
+                            onChange={(e) =>
+                              update(i, { project_key: e.target.value.toUpperCase() })
+                            }
+                            placeholder="PLAVNO"
+                            spellCheck={false}
+                          />
+                        </div>
+                        <div className="set-note tight">
+                          Укажи код — синхронизируются только задачи этого проекта Jira (например,
+                          PLAVNO). Оставь пустым — выборка пойдёт по доскам и JQL ниже.
                         </div>
                         <div className="row-line">
                           <span className="lbl">Адрес Jira</span>
@@ -378,8 +406,8 @@ export default function SettingsSheet({
                           />
                         </div>
                         <div className="set-note tight">
-                          Пустой фильтр — это «все задачи проектов, которые покрыты досками»
-                          (PLAVNO, OIL, PH). Свой JQL сужает выборку, например
+                          Если код проекта не задан, пустой фильтр означает «все задачи проектов
+                          досок». Свой JQL сужает выборку, например
                           <span className="mono"> assignee = currentUser()</span>.
                         </div>
                         <div className="row-line">

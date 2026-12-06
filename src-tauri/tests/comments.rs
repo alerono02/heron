@@ -11,6 +11,7 @@ fn cfg() -> ProjectConfig {
         auth: AuthMode::DataCenter,
         email: None,
         jql: "project = ABC".into(),
+        project_key: String::new(),
         repos: Vec::new(),
         mr_base_url: None,
         boards: Vec::new(),

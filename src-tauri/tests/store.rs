@@ -361,3 +361,14 @@ fn hidden_done_tasks_are_filtered() {
         .unwrap();
     assert_eq!(all.len(), 2);
 }
+
+#[test]
+fn prune_removes_tasks_outside_project_code() {
+    let s = Store::open_in_memory().unwrap();
+    s.upsert_task("abc", &issue("ABC-1", "To Do", "todo"), true).unwrap();
+    s.upsert_task("abc", &issue("ABC-2", "To Do", "todo"), true).unwrap();
+    s.prune_tasks("abc", &["ABC-1".to_string()]).unwrap();
+    let rows = s.list_tasks(TaskFilter::default()).unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].key, "ABC-1");
+}

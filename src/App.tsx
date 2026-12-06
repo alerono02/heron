@@ -205,7 +205,16 @@ export default function App() {
     return () => document.removeEventListener("keydown", onKey);
   }, [query, settingsOpen]);
 
-  const projectList = useMemo(() => Object.values(projectMeta), [projectMeta]);
+  const projectList = useMemo(
+    () =>
+      Object.values(projectMeta).map((p) => ({
+        ...p,
+        boards: p.project_key
+          ? p.boards.filter((b) => !b.jira_project || b.jira_project === p.project_key)
+          : p.boards,
+      })),
+    [projectMeta],
+  );
   // Счётчики и дерево по умолчанию не учитывают закрытые задачи.
   const countRows = useMemo(
     () => (showDone ? allRows : allRows.filter((r) => r.status_category !== "done")),
@@ -242,12 +251,12 @@ export default function App() {
       id,
       count: [...subs.values()].reduce((a, b) => a + b, 0),
       subs: [...subs.entries()].sort((a, b) => a[0].localeCompare(b[0])),
-      boards: (projectMeta[id]?.boards ?? []).map((b) => ({
+      boards: (projectList.find((p) => p.id === id)?.boards ?? []).map((b) => ({
         ...b,
         count: countRows.filter((r) => (r.boards ?? []).includes(b.id)).length,
       })),
     }));
-  }, [countRows, projectMeta]);
+  }, [countRows, projectMeta, projectList]);
 
   const allBoards = useMemo<BoardInfo[]>(
     () =>

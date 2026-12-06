@@ -11,6 +11,7 @@ fn project(boards: usize) -> ProjectConfig {
         auth: AuthMode::Cloud,
         email: Some("me@example.com".into()),
         jql: "project = ABC".into(),
+        project_key: String::new(),
         repos: Vec::new(),
         mr_base_url: None,
         color: None,

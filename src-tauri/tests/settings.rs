@@ -8,6 +8,7 @@ fn valid_cloud() -> ProjectConfig {
         auth: AuthMode::Cloud,
         email: Some("me@example.com".into()),
         jql: "project = ABC".into(),
+        project_key: String::new(),
         repos: Vec::new(),
         mr_base_url: None,
         boards: Vec::new(),
@@ -71,4 +72,18 @@ fn empty_jql_means_all_boards_projects() {
     });
     let jql = heron_lib::settings::effective_jql(&p);
     assert_eq!(jql, "project in (\"ABC\", \"OIL\") ORDER BY updated DESC");
+}
+
+
+#[test]
+fn project_key_limits_jql_to_one_project() {
+    let p = ProjectConfig {
+        project_key: "plavno".into(),
+        jql: "project in (PLAVNO, OIL, PH)".into(),
+        ..valid_cloud()
+    };
+    assert_eq!(
+        heron_lib::settings::effective_jql(&p),
+        "project = \"PLAVNO\" ORDER BY updated DESC"
+    );
 }

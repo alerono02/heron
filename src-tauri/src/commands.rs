@@ -111,6 +111,8 @@ fn slug(raw: &str) -> String {
 pub async fn sync_now() -> Result<Vec<SyncReport>, String> {
     let mut settings = Settings::load().map_err(err)?;
     let mut jobs = Vec::new();
+    let mut fetched: std::collections::HashMap<String, Vec<String>> =
+        std::collections::HashMap::new();
     for project in &mut settings.projects {
         let token = match secrets::load_token(&project.id) {
             Ok(t) => t,
@@ -129,6 +131,12 @@ pub async fn sync_now() -> Result<Vec<SyncReport>, String> {
             .search(&crate::settings::effective_jql(project), ISSUE_FIELDS)
             .await
             .map_err(|e| e.to_string());
+        if let Ok(issues) = &result {
+            fetched.insert(
+                project.id.clone(),
+                issues.iter().map(|issue| issue.key.clone()).collect(),
+            );
+        }
 
         jobs.push(Job {
             project_id: project.id.clone(),
@@ -140,6 +148,17 @@ pub async fn sync_now() -> Result<Vec<SyncReport>, String> {
         let store = open_store()?;
         sync_many(&store, jobs)
     };
+
+    // Если задан код проекта, убираем из базы задачи других проектов.
+    for project in &settings.projects {
+        if project.project_key.trim().is_empty() {
+            continue;
+        }
+        if let Some(keys) = fetched.get(&project.id) {
+            let store = open_store()?;
+            store.prune_tasks(&project.id, keys).map_err(err)?;
+        }
+    }
 
     // связи с кодом: сначала сеть и git без базы, потом запись
     for project in &settings.projects {

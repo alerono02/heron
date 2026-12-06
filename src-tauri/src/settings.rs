@@ -71,6 +71,9 @@ pub struct ProjectConfig {
     #[serde(default)]
     pub email: Option<String>,
     pub jql: String,
+    /// Код проекта Jira (PLAVNO, OIL, PH) — ограничивает синхронизацию им.
+    #[serde(default)]
+    pub project_key: String,
     #[serde(default)]
     pub repos: Vec<RepoConfig>,
     /// База GitLab для поиска MR, например https://git.company.dev
@@ -177,6 +180,10 @@ fn restrict_permissions(_path: &std::path::Path) {}
 /// Пустой JQL — это не ошибка: значит «все задачи проектов, покрытых досками».
 /// Доски ещё не подтянуты — тогда хотя бы свои задачи, иначе Jira не примет запрос.
 pub fn effective_jql(project: &ProjectConfig) -> String {
+    let project_key = project.project_key.trim().to_uppercase();
+    if !project_key.is_empty() {
+        return format!("project = \"{project_key}\" ORDER BY updated DESC");
+    }
     if !project.jql.trim().is_empty() {
         return project.jql.clone();
     }

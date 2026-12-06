@@ -348,6 +348,35 @@ impl Store {
         Ok(rows)
     }
 
+    /// Удаляет задачи проекта, которых больше нет в выборке Jira.
+    /// Используется, когда у проекта задан конкретный код.
+    pub fn prune_tasks(&self, project_id: &str, keep: &[String]) -> Result<()> {
+        let ids: Vec<String> = {
+            let mut stmt = self
+                .conn
+                .prepare("SELECT id, jira_key FROM task WHERE project_id = ?1")?;
+            let rows = stmt.query_map(params![project_id], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+            })?;
+            let mut ids = Vec::new();
+            for row in rows {
+                let (id, key) = row?;
+                if !keep.iter().any(|k| k == &key) {
+                    ids.push(id);
+                }
+            }
+            ids
+        };
+        for id in ids {
+            self.conn.execute("DELETE FROM link WHERE task_id = ?1", params![id])?;
+            self.conn.execute("DELETE FROM event WHERE task_id = ?1", params![id])?;
+            self.conn.execute("DELETE FROM task_board WHERE task_id = ?1", params![id])?;
+            self.conn.execute("DELETE FROM draft WHERE task_id = ?1", params![id])?;
+            self.conn.execute("DELETE FROM task WHERE id = ?1", params![id])?;
+        }
+        Ok(())
+    }
+
     /// Активность по дням за последнюю неделю: коммиты и события Jira.
     fn activity_by_task(&self) -> Result<std::collections::HashMap<String, Vec<u8>>> {
         let mut stmt = self.conn.prepare(

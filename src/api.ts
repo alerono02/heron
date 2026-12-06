@@ -308,6 +308,7 @@ export interface ProjectConfig {
   auth: AuthMode;
   email: string | null;
   jql: string;
+  project_key?: string;
   repos: RepoConfig[];
   /** Подписи и цвета досок (проектов Jira) внутри компании. */
   subprojects?: { key: string; name?: string | null; color?: string | null }[];
