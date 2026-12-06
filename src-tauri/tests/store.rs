@@ -16,6 +16,7 @@ fn issue(key: &str, status: &str, category: &str) -> JiraIssue {
         reporter: None,
         epic_key: None,
         epic_summary: None,
+        epic_color: None,
         fields: BTreeMap::new(),
         field_names: BTreeMap::new(),
         comments: Vec::new(),

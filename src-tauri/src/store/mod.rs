@@ -94,6 +94,9 @@ pub struct TaskDetail {
     pub description_blocks: Vec<Block>,
     pub epic_key: Option<String>,
     pub epic_summary: Option<String>,
+    pub epic_color: Option<String>,
+    /// Цвета всех эпиков проекта: key → hex.
+    pub epic_colors: Vec<(String, String)>,
     /// Автор задачи из Jira (`reporter`).
     pub reporter: Option<String>,
     /// Исполнитель из Jira (`assignee`).
@@ -146,6 +149,14 @@ impl Store {
         )?;
         if has_priority == 0 {
             conn.execute_batch("ALTER TABLE task ADD COLUMN priority TEXT")?;
+        }
+        let has_epic_color: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('task') WHERE name = 'epic_color'",
+            [],
+            |r| r.get(0),
+        )?;
+        if has_epic_color == 0 {
+            conn.execute_batch("ALTER TABLE task ADD COLUMN epic_color TEXT")?;
         }
         let has_event_blocks: i64 = conn.query_row(
             "SELECT COUNT(*) FROM pragma_table_info('event') WHERE name = 'blocks_json'",
@@ -212,8 +223,8 @@ impl Store {
             "INSERT INTO task (id, project_id, jira_key, summary, status, status_category,
                                description, description_blocks, assignee, reporter, updated_at,
                                epic_key, epic_summary, is_mine, fields_json, due_at, jira_project,
-                               priority)
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18)
+                               priority, epic_color)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19)
              ON CONFLICT(id) DO UPDATE SET
                summary=excluded.summary, status=excluded.status,
                status_category=excluded.status_category, description=excluded.description,
@@ -222,7 +233,8 @@ impl Store {
                updated_at=excluded.updated_at, epic_key=excluded.epic_key,
                epic_summary=excluded.epic_summary, is_mine=excluded.is_mine,
                fields_json=excluded.fields_json, due_at=excluded.due_at,
-               jira_project=excluded.jira_project, priority=excluded.priority",
+               jira_project=excluded.jira_project, priority=excluded.priority,
+               epic_color=excluded.epic_color",
             params![
                 id,
                 project_id,
@@ -242,6 +254,7 @@ impl Store {
                 due_of(issue),
                 issue.project_key,
                 priority_of(issue),
+                issue.epic_color,
             ],
         )?;
         self.replace_comments(&id, &issue.comments)?;
@@ -481,6 +494,22 @@ impl Store {
             params![task_id],
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
         )?;
+        let epic_colors: Vec<(String, String)> = {
+            let mut stmt = self.conn.prepare(
+                "SELECT jira_key, epic_color FROM task
+                 WHERE project_id = ?1 AND epic_color IS NOT NULL AND epic_color <> ''",
+            )?;
+            let rows = stmt.query_map(params![row.project_id], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+            })?;
+            rows.collect::<std::result::Result<Vec<_>, _>>()?
+        };
+        let epic_color = epic_key.as_ref().and_then(|key| {
+            epic_colors
+                .iter()
+                .find(|(k, _)| k == key)
+                .map(|(_, color)| color.clone())
+        });
         let fields_json: String = self.conn.query_row(
             "SELECT fields_json FROM task WHERE id = ?1",
             params![task_id],
@@ -535,6 +564,8 @@ impl Store {
             description_blocks,
             epic_key,
             epic_summary,
+            epic_color,
+            epic_colors,
             reporter,
             assignee,
             fields: fields

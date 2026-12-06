@@ -127,6 +127,11 @@ const demoDetail = (id: string): TaskDetail => ({
   ],
   epic_key: "ABC-100",
   epic_summary: "Биллинг: новый шлюз",
+  epic_color: "#ff8b00",
+  epic_colors: [
+    ["ABC-100", "#ff8b00"],
+    ["ABC-399", "#2684ff"],
+  ],
   reporter: "Анна Ширшова",
   assignee: "Анна Ширшова",
   fields: [
@@ -499,6 +504,8 @@ export interface TaskDetail {
   description_blocks: DescriptionBlock[];
   epic_key: string | null;
   epic_summary: string | null;
+  epic_color?: string | null;
+  epic_colors?: [string, string][];
   reporter: string | null;
   assignee: string | null;
   fields: [string, string, string][];

@@ -91,10 +91,12 @@ export default function DetailPane({
   taskId,
   baseUrl = "",
   projects = [],
+  onOpenTask,
 }: {
   taskId: string | null;
   baseUrl?: string;
   projects?: { id: string; name?: string; color?: string | null }[];
+  onOpenTask?: (key: string) => void;
 }) {
   const [detail, setDetail] = useState<TaskDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -172,6 +174,7 @@ export default function DetailPane({
   }
 
   const row = detail.row;
+  const epicColors = Object.fromEntries(detail.epic_colors ?? []);
 
   const comments = detail.events.filter((e) => e.kind === "comment");
   const links = detail.links;
@@ -361,7 +364,7 @@ export default function DetailPane({
         <div className="d-main">
           {blocks.length > 0 && (
             <div className={`desc ${long && !expanded ? "clamped" : ""}`}>
-              <Description blocks={blocks} />
+              <Description blocks={blocks} onOpenTask={onOpenTask} epicColors={epicColors} />
             </div>
           )}
           {long && !expanded && (
@@ -423,7 +426,7 @@ export default function DetailPane({
                 <div className="who">{(e.author ?? "—").split(" ")[0]}</div>
                 <div className="what">
                   {e.blocks?.length ? (
-                    <Description blocks={e.blocks} inline />
+                    <Description blocks={e.blocks} inline onOpenTask={onOpenTask} epicColors={epicColors} />
                   ) : (
                     e.to_value
                   )}

@@ -21,6 +21,7 @@ fn issue(key: &str, updated: &str, due: Option<&str>) -> JiraIssue {
         reporter: None,
         epic_key: None,
         epic_summary: None,
+        epic_color: None,
         fields,
         field_names: BTreeMap::new(),
         comments: Vec::new(),

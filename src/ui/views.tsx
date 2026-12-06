@@ -82,21 +82,17 @@ function Card({
         <PriorityTag value={row.priority} />
       </span>
       <span className="kcard-meta">
+        <span className={`dot-st ${row.status_category}`} />
+        <span className={`st st-${row.status_category}`}>{row.status}</span>
         {row.mr_num ? (
           <>
             <span className="kcard-branch">
               {row.mr_num} → {row.mr_target}
             </span>
-            <span className="revtag">можно ревьюить</span>
+            {!row.is_mine && <span className="revtag">можно ревьюить</span>}
           </>
-        ) : row.branch ? (
-          <span className="kcard-branch">{row.branch}</span>
         ) : (
-          <>
-            <span className={`dot-st ${row.status_category}`} />
-            <span className={`st st-${row.status_category}`}>{row.status}</span>
-            <span className="kcard-none">кода нет</span>
-          </>
+          !row.has_branch && <span className="kcard-none">кода нет</span>
         )}
       </span>
     </button>

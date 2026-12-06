@@ -154,25 +154,19 @@ export default function ListPane({
                 <span className="ti">{row.title}</span>
               </span>
               <span className="row-meta">
-                {row.has_branch ? (
+                <span className={`dot-st ${row.status_category}`} aria-hidden="true" />
+                <span className={`st st-${row.status_category}`}>{row.status}</span>
+                {row.mr_num ? (
                   <>
                     <span className="branch">
-                      {row.mr_num && !row.is_mine
-                        ? `${row.mr_num} → ${row.mr_target ?? "?"}`
-                        : row.branch ?? "есть ветка"}
+                      {row.mr_num} → {row.mr_target ?? "?"}
                     </span>
-                    {row.mr_num ? (
-                      <span className="revtag">можно ревьюить</span>
-                    ) : (
-                      <span>{commitCountLabel(row.commit_count ?? 0)}</span>
-                    )}
+                    {!row.is_mine && <span className="revtag">можно ревьюить</span>}
                   </>
+                ) : row.has_branch ? (
+                  <span>{commitCountLabel(row.commit_count ?? 0)}</span>
                 ) : (
-                  <>
-                    <span className={`dot-st ${row.status_category}`} aria-hidden="true" />
-                    <span className={`st st-${row.status_category}`}>{row.status}</span>
-                    <span>кода нет</span>
-                  </>
+                  <span>кода нет</span>
                 )}
               </span>
               <span className="row-people">

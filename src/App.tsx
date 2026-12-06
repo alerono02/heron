@@ -21,6 +21,8 @@ import { nextSelection } from "./ui/selection";
 import Mark from "./ui/Mark";
 import SettingsSheet from "./ui/SettingsSheet";
 import SyncProgressPanel from "./ui/SyncProgressPanel";
+import { openUrl } from "@tauri-apps/plugin-opener";
+
 import "./ui/styles/tokens.css";
 import "./ui/styles/shell.css";
 import "./ui/styles/panes.css";
@@ -427,6 +429,25 @@ export default function App() {
     return () => window.removeEventListener("resize", onResize);
   }, [clampDetailWidth]);
 
+  const openTaskByKey = useCallback(
+    (key: string) => {
+      const row = allRows.find((item) => item.key === key);
+      if (!row) {
+        const base = selectedProject?.base_url;
+        if (base) {
+          openUrl(`${base.replace(/\/$/, "")}/browse/${key}`).catch(() => {});
+        }
+        return;
+      }
+      setProject(row.project_id);
+      setJira(null);
+      setBoard(null);
+      setShowReview(false);
+      setSelected(row.id);
+    },
+    [allRows, selectedProject],
+  );
+
   const syncTone = syncProgress?.running
     ? "running"
     : syncProgress?.stage === "Ошибка" || syncProgress?.stage === "Готово с ошибкой"
@@ -708,6 +729,7 @@ export default function App() {
           taskId={selected}
           projects={projectList}
           baseUrl={selectedProject?.base_url ?? ""}
+          onOpenTask={openTaskByKey}
         />
       </section>
 

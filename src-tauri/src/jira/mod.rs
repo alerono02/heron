@@ -97,6 +97,8 @@ pub struct JiraIssue {
     pub reporter: Option<String>,
     pub epic_key: Option<String>,
     pub epic_summary: Option<String>,
+    /// Цвет эпика из Jira (`Epic Colour`, `ghx-label-N`) в виде hex.
+    pub epic_color: Option<String>,
     pub fields: BTreeMap<String, String>,
     /// Человеческие названия полей из `names` Jira: id → «Story Points».
     pub field_names: BTreeMap<String, String>,
@@ -503,7 +505,16 @@ pub fn parse_issue_value(
         .get("parent")
         .and_then(|p| p.get("key"))
         .and_then(|k| k.as_str())
-        .map(|s| s.to_string());
+        .map(|s| s.to_string())
+        .or_else(|| {
+            f.get("customfield_10109")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string())
+        });
+    let epic_color = f
+        .get("customfield_10106")
+        .and_then(|v| v.as_str())
+        .and_then(epic_color_hex);
     let epic_summary = f
         .get("parent")
         .and_then(|p| p.get("fields"))
@@ -605,10 +616,34 @@ pub fn parse_issue_value(
         reporter: display_name(f.get("reporter")),
         epic_key,
         epic_summary,
+        epic_color,
         fields,
         field_names,
         comments,
     })
+}
+
+fn epic_color_hex(raw: &str) -> Option<String> {
+    let n = raw.trim().strip_prefix("ghx-label-")?.parse::<u8>().ok()?;
+    let color = match n {
+        1 => "#4bade8",
+        2 => "#ff8b00",
+        3 => "#57d9a3",
+        4 => "#ff7452",
+        5 => "#8777d9",
+        6 => "#2684ff",
+        7 => "#998dd9",
+        8 => "#ffc400",
+        9 => "#79f2c0",
+        10 => "#ff5630",
+        11 => "#00b8d9",
+        12 => "#36b37e",
+        13 => "#ffab00",
+        14 => "#6554c0",
+        15 => "#403294",
+        _ => return None,
+    };
+    Some(color.to_string())
 }
 
 fn display_name(v: Option<&Value>) -> Option<String> {

@@ -16,7 +16,26 @@ export function safeHref(href?: string | null): string | undefined {
   return undefined;
 }
 
-function Span({ span }: { span: TextSpan }) {
+function issueKeyFromHref(href?: string): string | null {
+  if (!href) return null;
+  try {
+    const url = new URL(href, "https://heron.local");
+    const match = url.pathname.match(/\/browse\/([A-Z][A-Z0-9_]+-\d+)/i);
+    return match?.[1]?.toUpperCase() ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function Span({
+  span,
+  onOpenTask,
+  epicColors = {},
+}: {
+  span: TextSpan;
+  onOpenTask?: (key: string) => void;
+  epicColors?: Record<string, string>;
+}) {
   if (span.text === "\n") return <br />;
   let node: ReactNode = span.text;
   const marks = span.marks ?? [];
@@ -27,8 +46,23 @@ function Span({ span }: { span: TextSpan }) {
   if (marks.includes("strike")) node = <s>{node}</s>;
   const href = safeHref(span.href);
   if (href) {
+    const issueKey = issueKeyFromHref(href);
+    const epicColor = issueKey ? epicColors[issueKey] : undefined;
     node = (
-      <a href={href} target="_blank" rel="noreferrer">
+      <a
+        href={href}
+        target={issueKey ? undefined : "_blank"}
+        rel="noreferrer"
+        style={epicColor ? { color: epicColor } : undefined}
+        onClick={
+          issueKey && onOpenTask
+            ? (event) => {
+                event.preventDefault();
+                onOpenTask(issueKey);
+              }
+            : undefined
+        }
+      >
         {node}
       </a>
     );
@@ -36,11 +70,19 @@ function Span({ span }: { span: TextSpan }) {
   return <Fragment>{node}</Fragment>;
 }
 
-function Inline({ spans }: { spans: TextSpan[] }) {
+function Inline({
+  spans,
+  onOpenTask,
+  epicColors,
+}: {
+  spans: TextSpan[];
+  onOpenTask?: (key: string) => void;
+  epicColors?: Record<string, string>;
+}) {
   return (
     <>
       {spans.map((span, i) => (
-        <Span key={i} span={span} />
+        <Span key={i} span={span} onOpenTask={onOpenTask} epicColors={epicColors} />
       ))}
     </>
   );
@@ -49,9 +91,13 @@ function Inline({ spans }: { spans: TextSpan[] }) {
 function Blocks({
   blocks,
   inline = false,
+  onOpenTask,
+  epicColors,
 }: {
   blocks: DescriptionBlock[];
   inline?: boolean;
+  onOpenTask?: (key: string) => void;
+  epicColors?: Record<string, string>;
 }) {
   return (
     <>
@@ -60,18 +106,18 @@ function Blocks({
           case "paragraph":
             return inline ? (
               <span className="desc-p-inline" key={i}>
-                <Inline spans={block.spans} />
+                <Inline spans={block.spans} onOpenTask={onOpenTask} epicColors={epicColors} />
               </span>
             ) : (
               <p key={i}>
-                <Inline spans={block.spans} />
+                <Inline spans={block.spans} onOpenTask={onOpenTask} epicColors={epicColors} />
               </p>
             );
           case "heading": {
             const level = Math.min(6, Math.max(1, block.level));
             return (
               <h4 key={i} className={`desc-h desc-h${level}`}>
-                <Inline spans={block.spans} />
+                <Inline spans={block.spans} onOpenTask={onOpenTask} epicColors={epicColors} />
               </h4>
             );
           }
@@ -81,7 +127,7 @@ function Blocks({
               <Tag key={i}>
                 {block.items.map((item, j) => (
                   <li key={j}>
-                    <Blocks blocks={item.blocks} />
+                    <Blocks blocks={item.blocks} onOpenTask={onOpenTask} epicColors={epicColors} />
                   </li>
                 ))}
               </Tag>
@@ -96,7 +142,7 @@ function Blocks({
           case "quote":
             return (
               <blockquote key={i}>
-                <Blocks blocks={block.blocks} />
+                <Blocks blocks={block.blocks} onOpenTask={onOpenTask} epicColors={epicColors} />
               </blockquote>
             );
           case "rule":
@@ -150,13 +196,22 @@ export function plainBlocks(text: string): DescriptionBlock[] {
 export default function Description({
   blocks,
   inline = false,
+  onOpenTask,
+  epicColors,
 }: {
   blocks: DescriptionBlock[];
   inline?: boolean;
+  onOpenTask?: (key: string) => void;
+  epicColors?: Record<string, string>;
 }) {
   return (
     <div className="desc-body">
-      <Blocks blocks={blocks} inline={inline} />
+      <Blocks
+        blocks={blocks}
+        inline={inline}
+        onOpenTask={onOpenTask}
+        epicColors={epicColors}
+      />
     </div>
   );
 }
