@@ -1891,3 +1891,30 @@
   background: #7c9cff;
   transition: width 0.25s ease;
 }
+
+html.popover-mode,
+body.popover-mode,
+body.popover-mode #root {
+  background: transparent;
+}
+body.popover-mode #root {
+  height: 100vh;
+}
+.popover {
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+}
+.prow .mono {
+  width: 84px;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+.popover-row .digest-key {
+  flex: 0 0 auto;
+  min-width: 80px;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: nowrap;
+}

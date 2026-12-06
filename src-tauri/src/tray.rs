@@ -23,8 +23,9 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
     let quit = MenuItem::with_id(app, "quit", "Выйти из Heron", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&quit])?;
 
+    let outline = tauri::image::Image::from_bytes(include_bytes!("../icons/tray-outline.png"))?;
     TrayIconBuilder::new()
-        .icon(app.default_window_icon().unwrap().clone())
+        .icon(outline)
         .icon_as_template(true)
         .menu(&menu)
         .show_menu_on_left_click(false)
