@@ -10,7 +10,6 @@ fn issue(key: &str, mine: bool) -> JiraIssue {
         status: "In Progress".into(),
         status_category: "progress".into(),
         issue_type: None,
-        issue_type: None,
         description: String::new(),
         description_blocks: Vec::new(),
         updated: "2026-12-05T10:00:00.000+0300".into(),
@@ -32,10 +31,10 @@ fn review_lists_only_foreign_tasks_with_mr() {
     store.upsert_task("abc", &issue("ABC-456", false), false).unwrap();
     store.upsert_task("abc", &issue("ABC-457", true), true).unwrap();
     store
-        .replace_links("abc:ABC-455", &[LinkRow { kind: "mr".into(), reference: "!218 develop".into(), title: None, updated_at: None }])
+        .replace_links("abc:ABC-455", &[LinkRow { kind: "mr".into(), reference: "!218 develop".into(), title: None, updated_at: None, repository: None, insertions: None, deletions: None }])
         .unwrap();
     store
-        .replace_links("abc:ABC-457", &[LinkRow { kind: "mr".into(), reference: "!219 develop".into(), title: None, updated_at: None }])
+        .replace_links("abc:ABC-457", &[LinkRow { kind: "mr".into(), reference: "!219 develop".into(), title: None, updated_at: None, repository: None, insertions: None, deletions: None }])
         .unwrap();
     let rows = store.review_tasks().unwrap();
     assert_eq!(rows.len(), 1);

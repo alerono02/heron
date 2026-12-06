@@ -85,6 +85,9 @@ pub struct LinkRow {
     pub title: Option<String>,
     /// Для коммитов — дата коммита, иначе момент записи.
     pub updated_at: Option<String>,
+    pub repository: Option<String>,
+    pub insertions: Option<u32>,
+    pub deletions: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
@@ -166,6 +169,20 @@ impl Store {
         )?;
         if has_issue_type == 0 {
             conn.execute_batch("ALTER TABLE task ADD COLUMN issue_type TEXT")?;
+        }
+        for (name, sql) in [
+            ("repository", "ALTER TABLE link ADD COLUMN repository TEXT"),
+            ("insertions", "ALTER TABLE link ADD COLUMN insertions INTEGER"),
+            ("deletions", "ALTER TABLE link ADD COLUMN deletions INTEGER"),
+        ] {
+            let exists: i64 = conn.query_row(
+                "SELECT COUNT(*) FROM pragma_table_info('link') WHERE name = ?1",
+                params![name],
+                |r| r.get(0),
+            )?;
+            if exists == 0 {
+                conn.execute_batch(sql)?;
+            }
         }
         let has_event_blocks: i64 = conn.query_row(
             "SELECT COUNT(*) FROM pragma_table_info('event') WHERE name = 'blocks_json'",
@@ -597,7 +614,8 @@ impl Store {
             .collect::<std::result::Result<Vec<_>, _>>()?;
 
         let mut lk = self.conn.prepare(
-            "SELECT kind, reference, title, updated_at FROM link WHERE task_id = ?1 ORDER BY kind, reference",
+            "SELECT kind, reference, title, updated_at, repository, insertions, deletions
+             FROM link WHERE task_id = ?1 ORDER BY kind, reference",
         )?;
         let links = lk
             .query_map(params![task_id], |r| {
@@ -606,6 +624,9 @@ impl Store {
                     reference: r.get(1)?,
                     title: r.get(2)?,
                     updated_at: r.get(3)?,
+                    repository: r.get(4)?,
+                    insertions: r.get(5)?,
+                    deletions: r.get(6)?,
                 })
             })?
             .collect::<std::result::Result<Vec<_>, _>>()?;
@@ -757,9 +778,19 @@ impl Store {
             .execute("DELETE FROM link WHERE task_id = ?1", params![task_id])?;
         for l in links {
             self.conn.execute(
-                "INSERT OR REPLACE INTO link (task_id, kind, reference, title, updated_at)
-                 VALUES (?1, ?2, ?3, ?4, COALESCE(?5, datetime('now')))",
-                params![task_id, l.kind, l.reference, l.title, l.updated_at],
+                "INSERT OR REPLACE INTO link
+                   (task_id, kind, reference, title, updated_at, repository, insertions, deletions)
+                 VALUES (?1, ?2, ?3, ?4, COALESCE(?5, datetime('now')), ?6, ?7, ?8)",
+                params![
+                    task_id,
+                    l.kind,
+                    l.reference,
+                    l.title,
+                    l.updated_at,
+                    l.repository,
+                    l.insertions,
+                    l.deletions
+                ],
             )?;
         }
         Ok(())

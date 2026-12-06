@@ -2313,3 +2313,32 @@ body.popover-mode #root {
   color: #ff9d9d;
   font-size: calc(11px * var(--font-scale, 1));
 }
+
+.cm-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.cm-repo {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: calc(10px * var(--font-scale, 1));
+  color: #7f91a8;
+}
+.cm-stat {
+  display: inline-flex;
+  gap: 5px;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: calc(10px * var(--font-scale, 1));
+  white-space: nowrap;
+}
+.cm-stat .add {
+  color: #7ad3a4;
+}
+.cm-stat .del {
+  color: #ff9d9d;
+}

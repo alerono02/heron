@@ -72,6 +72,9 @@ pub fn sync_links(
             reference: branch.clone(),
             title: None,
             updated_at: None,
+            repository: None,
+            insertions: None,
+            deletions: None,
         });
     }
     for commit in &refs.commits {
@@ -80,6 +83,9 @@ pub fn sync_links(
             reference: commit.sha.clone(),
             title: Some(commit.msg.clone()),
             updated_at: Some(commit.date.clone()),
+            repository: Some(commit.repository.clone()),
+            insertions: Some(commit.insertions),
+            deletions: Some(commit.deletions),
         });
     }
     if let Some(mr) = mr {
@@ -88,6 +94,9 @@ pub fn sync_links(
             reference: format!("{} {}", mr.num, mr.target),
             title: Some(mr.state.clone()),
             updated_at: None,
+            repository: None,
+            insertions: None,
+            deletions: None,
         });
     }
     store.replace_links(&task_id, &links)

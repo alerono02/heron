@@ -559,7 +559,20 @@ export default function DetailPane({
                         <span className="msg" title={commit.title ?? commit.reference}>
                           {commit.title ?? commit.reference}
                         </span>
-                        <span className="t">{relativeAge(commit.updated_at)}</span>
+                        <span className="cm-right">
+                          {commit.repository && (
+                            <span className="cm-repo" title={commit.repository}>
+                              {commit.repository}
+                            </span>
+                          )}
+                          {(commit.insertions || commit.deletions) && (
+                            <span className="cm-stat">
+                              <span className="add">+{commit.insertions ?? 0}</span>
+                              <span className="del">−{commit.deletions ?? 0}</span>
+                            </span>
+                          )}
+                          <span className="t">{relativeAge(commit.updated_at)}</span>
+                        </span>
                       </div>
                     ),
                   )}

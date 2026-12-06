@@ -19,6 +19,9 @@ pub struct Commit {
     pub sha: String,
     pub msg: String,
     pub date: String,
+    pub repository: String,
+    pub insertions: u32,
+    pub deletions: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -89,6 +92,11 @@ pub fn find_refs_many(
     if !is_repo(repo) {
         return Err(GitError::Repo(repo.display().to_string()));
     }
+    let repository = repo
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("repo")
+        .to_string();
     let mut out: std::collections::BTreeMap<String, Refs> = keys
         .iter()
         .map(|key| (key.clone(), Refs::default()))
@@ -120,6 +128,9 @@ pub fn find_refs_many(
                     sha: sha.to_string(),
                     msg: subject.to_string(),
                     date: date.to_string(),
+                    repository: repository.clone(),
+                    insertions: 0,
+                    deletions: 0,
                 });
             }
         }
@@ -159,7 +170,55 @@ pub fn find_refs_many(
                         sha: sha.to_string(),
                         msg: msg.to_string(),
                         date: date.to_string(),
+                        repository: repository.clone(),
+                        insertions: 0,
+                        deletions: 0,
                     });
+                }
+            }
+        }
+    }
+
+    let shas: Vec<String> = out
+        .values()
+        .flat_map(|refs| refs.commits.iter().map(|commit| commit.sha.clone()))
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .take(500)
+        .collect();
+    if !shas.is_empty() {
+        let mut args: Vec<String> = vec![
+            "show".into(),
+            "--numstat".into(),
+            "--format=COMMIT%x09%H".into(),
+        ];
+        args.extend(shas.iter().cloned());
+        let borrowed: Vec<&str> = args.iter().map(String::as_str).collect();
+        if let Ok(output) = git(repo, &borrowed) {
+            let mut stats: std::collections::HashMap<String, (u32, u32)> =
+                std::collections::HashMap::new();
+            let mut current: Option<String> = None;
+            for line in output.lines() {
+                if let Some(sha) = line.strip_prefix("COMMIT\t") {
+                    current = Some(sha.trim().to_string());
+                    stats.entry(sha.trim().to_string()).or_default();
+                    continue;
+                }
+                let Some(sha) = current.as_ref() else { continue };
+                let mut parts = line.splitn(3, '\t');
+                let (Some(add), Some(del)) = (parts.next(), parts.next()) else {
+                    continue;
+                };
+                let entry = stats.entry(sha.clone()).or_default();
+                entry.0 += add.parse::<u32>().unwrap_or(0);
+                entry.1 += del.parse::<u32>().unwrap_or(0);
+            }
+            for refs in out.values_mut() {
+                for commit in &mut refs.commits {
+                    if let Some((insertions, deletions)) = stats.get(&commit.sha) {
+                        commit.insertions = *insertions;
+                        commit.deletions = *deletions;
+                    }
                 }
             }
         }

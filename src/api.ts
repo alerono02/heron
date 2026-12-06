@@ -507,6 +507,9 @@ export interface TaskLink {
   title: string | null;
   /** Для коммитов — дата коммита. */
   updated_at?: string | null;
+  repository?: string | null;
+  insertions?: number | null;
+  deletions?: number | null;
 }
 
 export interface TaskDetail {

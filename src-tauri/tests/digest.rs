@@ -15,7 +15,6 @@ fn issue(key: &str, updated: &str, due: Option<&str>) -> JiraIssue {
         status: "In Progress".into(),
         status_category: "progress".into(),
         issue_type: None,
-        issue_type: None,
         description: String::new(),
         description_blocks: Vec::new(),
         updated: updated.into(),
@@ -101,6 +100,9 @@ fn mr_waits_after_due_items() {
                 reference: "!220 develop".into(),
                 title: Some("opened".into()),
                 updated_at: None,
+                repository: None,
+                insertions: None,
+                deletions: None,
             }],
         )
         .unwrap();

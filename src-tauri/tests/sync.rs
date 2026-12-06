@@ -11,7 +11,6 @@ fn issue(key: &str) -> JiraIssue {
         status: "To Do".into(),
         status_category: "todo".into(),
         issue_type: None,
-        issue_type: None,
         description: String::new(),
         description_blocks: Vec::new(),
         updated: "2026-12-05T10:00:00.000+0300".into(),
