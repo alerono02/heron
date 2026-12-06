@@ -173,7 +173,9 @@ impl Store {
         let mut pending: Vec<(String, String)> = Vec::new();
         {
             let mut stmt = conn.prepare(
-                "SELECT id, fields_json FROM task WHERE (priority IS NULL OR epic_color IS NULL) AND fields_json <> ''",
+                "SELECT id, fields_json FROM task
+                 WHERE (priority IS NULL OR epic_color IS NULL OR epic_key IS NULL)
+                   AND fields_json <> ''",
             )?;
             let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
             for row in rows {
@@ -203,6 +205,23 @@ impl Store {
                 conn.execute(
                     "UPDATE task SET epic_color = ?1 WHERE id = ?2",
                     rusqlite::params![color, id],
+                )?;
+            }
+            if let Some(epic_key) = value
+                .get("f")
+                .and_then(|f| f.get("customfield_10109"))
+                .and_then(|v| v.as_str())
+            {
+                conn.execute(
+                    "UPDATE task SET epic_key = ?1 WHERE id = ?2 AND (epic_key IS NULL OR epic_key = '')",
+                    rusqlite::params![epic_key, id],
+                )?;
+                conn.execute(
+                    "UPDATE task SET epic_summary = (
+                        SELECT summary FROM task e
+                        WHERE e.project_id = task.project_id AND e.jira_key = ?1
+                     ) WHERE id = ?2 AND (epic_summary IS NULL OR epic_summary = '')",
+                    rusqlite::params![epic_key, id],
                 )?;
             }
         }
