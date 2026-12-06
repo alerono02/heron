@@ -374,28 +374,14 @@ export default function App() {
     >
       <aside className={`pane sidebar ${collapsed ? "is-collapsed" : ""}`}>
         <div className="side-top" data-tauri-drag-region>
-          {!collapsed && (
-            <button
-              className="icon-btn"
-              aria-label="Скрыть панель"
-              onClick={() => setCollapsed(true)}
-            >
-              <PanelIcon side="left" />
-            </button>
-          )}
+          <button
+            className="icon-btn"
+            aria-label={collapsed ? "Показать панель" : "Скрыть панель"}
+            onClick={() => setCollapsed((v) => !v)}
+          >
+            <PanelIcon side={collapsed ? "right" : "left"} />
+          </button>
         </div>
-
-        {collapsed && (
-          <div className="rail">
-            <button
-              className="icon-btn"
-              aria-label="Показать панель"
-              onClick={() => setCollapsed(false)}
-            >
-              <PanelIcon side="right" />
-            </button>
-          </div>
-        )}
 
         <div className="brand" data-tauri-drag-region>
           <Mark size={22} />

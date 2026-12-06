@@ -821,6 +821,7 @@
 }
 .sidebar.is-collapsed .side-top {
   padding: 0;
+  justify-content: center;
 }
 .pane-head.brand {
   display: flex;
