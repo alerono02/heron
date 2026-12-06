@@ -368,10 +368,14 @@ impl Store {
         )?;
         let mut description_blocks: Vec<Block> =
             serde_json::from_str(&blocks_json).unwrap_or_default();
-        // Записи, сохранённые до появления колонки, ещё не знают блоков:
-        // показываем их абзацами, но не теряем текст.
-        if description_blocks.is_empty() && !description.trim().is_empty() {
-            description_blocks = crate::jira::blocks_from_plain(&description);
+        // Записи, сохранённые до появления колонки, ещё не знают блоков.
+        // Data Center мог сохранить wiki-разметку обычным текстом — перечитываем.
+        if !description.trim().is_empty() {
+            if looks_like_wiki(&description) {
+                description_blocks = crate::jira::blocks_from_wiki(&description);
+            } else if description_blocks.is_empty() {
+                description_blocks = crate::jira::blocks_from_plain(&description);
+            }
         }
         let (epic_key, epic_summary, reporter): (
             Option<String>,
@@ -398,8 +402,10 @@ impl Store {
                 let blocks_json: String = r.get(5)?;
                 let mut blocks: Vec<Block> =
                     serde_json::from_str(&blocks_json).unwrap_or_default();
-                if blocks.is_empty() {
-                    if let Some(text) = &to_value {
+                if let Some(text) = &to_value {
+                    if looks_like_wiki(text) {
+                        blocks = crate::jira::blocks_from_wiki(text);
+                    } else if blocks.is_empty() {
                         blocks = crate::jira::blocks_from_plain(text);
                     }
                 }
@@ -635,6 +641,24 @@ fn split_boards(raw: Option<String>) -> Vec<String> {
             .collect()
     })
     .unwrap_or_default()
+}
+
+/// Старые записи Data Center могли сохранить wiki-разметку как обычный текст.
+/// По маркерам понимаем, что её надо перечитать в блоки.
+fn looks_like_wiki(text: &str) -> bool {
+    text.lines().any(|line| {
+        let line = line.trim_start();
+        (line.starts_with('h')
+            && line.as_bytes().get(1).is_some_and(|c| (b'1'..=b'6').contains(c))
+            && line.as_bytes().get(2) == Some(&b'.')
+            && line.as_bytes().get(3) == Some(&b' '))
+            || line.starts_with("{code")
+            || line.starts_with("bq. ")
+            || line.starts_with("> ")
+            || line.starts_with("* ")
+            || line.starts_with("# ")
+            || (line.contains('[') && line.contains('|') && line.contains(']'))
+    })
 }
 
 /// Дата решения: штатный `duedate`, иначе кастомное поле с подходящим названием

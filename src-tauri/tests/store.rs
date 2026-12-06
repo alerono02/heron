@@ -230,6 +230,34 @@ fn old_plain_description_is_split_into_blocks_on_read() {
 }
 
 #[test]
+fn old_wiki_description_is_reparsed_on_read() {
+    let s = Store::open_in_memory().unwrap();
+    let raw = "h2. Контекст\n\nЧасть эпика [QR-Меню|https://jira.example/browse/ABC-1].";
+    let mut task = issue("ABC-11", "To Do", "todo");
+    task.description = raw.into();
+    // Так выглядели записи, сохранённые до появления wiki-парсера.
+    task.description_blocks = vec![Block::Paragraph {
+        spans: vec![Span {
+            text: raw.into(),
+            marks: Vec::new(),
+            href: None,
+        }],
+    }];
+    s.upsert_task("abc", &task, true).unwrap();
+
+    let detail = s.get_task("abc:ABC-11").unwrap().unwrap();
+    assert!(matches!(
+        detail.description_blocks.first(),
+        Some(Block::Heading { level: 2, .. })
+    ));
+    let Block::Paragraph { spans } = &detail.description_blocks[1] else {
+        panic!("ожидался абзац: {:?}", detail.description_blocks);
+    };
+    let link = spans.iter().find(|s| s.text == "QR-Меню").expect("wiki link");
+    assert_eq!(link.href.as_deref(), Some("https://jira.example/browse/ABC-1"));
+}
+
+#[test]
 fn task_row_counts_commits_by_key() {
     let s = Store::open_in_memory().unwrap();
     s.upsert_task("abc", &issue("ABC-11", "In Progress", "progress"), true).unwrap();
