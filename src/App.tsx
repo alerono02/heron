@@ -29,6 +29,13 @@ import "./ui/styles/panes.css";
 
 const messageOf = (e: unknown) => String(e).replace(/^Error:\s*/, "");
 
+function formatSyncTime(timestamp: number | null): string {
+  if (!timestamp) return "";
+  const date = new Date(timestamp);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${pad(date.getDate())}.${pad(date.getMonth() + 1)} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 const PanelIcon = ({ side = "left" }: { side?: "left" | "right" }) => (
   <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
     <rect x="2" y="3" width="12" height="10" rx="2" stroke="currentColor" strokeWidth="1.3" />
@@ -66,6 +73,14 @@ export default function App() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [showDone, setShowDone] = useState(false);
   const [syncProgress, setSyncProgress] = useState<SyncProgress | null>(null);
+  const [lastSyncAt, setLastSyncAt] = useState<number | null>(() => {
+    try {
+      const raw = localStorage.getItem("heron.lastSyncAt");
+      return raw ? Number(raw) || null : null;
+    } catch {
+      return null;
+    }
+  });
   const [syncPanelOpen, setSyncPanelOpen] = useState(false);
   const syncPanelRef = useRef<HTMLDivElement>(null);
   const [listDetailWidth, setListDetailWidth] = useState(() => {
@@ -158,6 +173,13 @@ export default function App() {
       setStatus(messageOf(e));
       notify(messageOf(e));
     } finally {
+      const timestamp = Date.now();
+      setLastSyncAt(timestamp);
+      try {
+        localStorage.setItem("heron.lastSyncAt", String(timestamp));
+      } catch {
+        /* localStorage может быть недоступен */
+      }
       setBusy(false);
     }
   }, [load]);
@@ -743,6 +765,9 @@ export default function App() {
           >
             <span className={`sync-dot ${syncTone}`} aria-hidden="true" />
             <span className="sync-state-label">{syncLabel}</span>
+            {lastSyncAt && (
+              <span className="sync-when">{formatSyncTime(lastSyncAt)}</span>
+            )}
           </button>
           <div className="statusbar-toggles">
             <button
