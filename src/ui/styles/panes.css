@@ -2180,3 +2180,7 @@ body.popover-mode #root {
 .epic-field:hover .epic-field-sum {
   text-decoration: underline;
 }
+
+.commits-more {
+  margin-top: 6px;
+}

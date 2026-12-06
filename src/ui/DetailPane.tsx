@@ -119,6 +119,7 @@ export default function DetailPane({
   const [transitions, setTransitions] = useState<Transition[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [showAllCommits, setShowAllCommits] = useState(false);
   const [attachments, setAttachments] = useState<TaskAttachment[]>([]);
   const [attachmentsLoading, setAttachmentsLoading] = useState(false);
   const [preview, setPreview] = useState<TaskAttachment | null>(null);
@@ -162,6 +163,7 @@ export default function DetailPane({
     setDetail(null);
     setExpanded(false);
     setMenuOpen(false);
+    setShowAllCommits(false);
     setPreview(null);
     reload();
   }, [reload]);
@@ -512,16 +514,30 @@ export default function DetailPane({
               </div>
             )}
             {code.commits.length > 0 && (
-              <div className="commits">
-                {code.commits.map((commit) => (
-                  <div className="cm" key={`${commit.reference}:${commit.title ?? ""}`}>
-                    <span className="msg" title={commit.title ?? commit.reference}>
-                      {commit.title ?? commit.reference}
-                    </span>
-                    <span className="t">{relativeAge(commit.updated_at)}</span>
-                  </div>
-                ))}
-              </div>
+              <>
+                <div className="commits">
+                  {(showAllCommits ? code.commits : code.commits.slice(0, 5)).map(
+                    (commit) => (
+                      <div className="cm" key={`${commit.reference}:${commit.title ?? ""}`}>
+                        <span className="msg" title={commit.title ?? commit.reference}>
+                          {commit.title ?? commit.reference}
+                        </span>
+                        <span className="t">{relativeAge(commit.updated_at)}</span>
+                      </div>
+                    ),
+                  )}
+                </div>
+                {code.commits.length > 5 && (
+                  <button
+                    className="more-btn commits-more"
+                    onClick={() => setShowAllCommits((value) => !value)}
+                  >
+                    {showAllCommits
+                      ? "Свернуть"
+                      : `Показать все (${code.commits.length})`}
+                  </button>
+                )}
+              </>
             )}
             {code.mr && (
               <div className="mrline">
