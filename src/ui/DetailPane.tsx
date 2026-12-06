@@ -387,17 +387,36 @@ export default function DetailPane({
               {fieldRows.map(([k, name, v]) => (
                 <div className="jf-row" key={k}>
                   <span className="jf-l">{labelOf(k, name)}</span>
-                  <span className="jf-v" title={v}>
-                    {["reporter", "creator", "assignee"].includes(k) ||
-                    /создатель|исполнитель|автор/i.test(name) ? (
-                      <>
-                        <Avatar name={v} />
-                        {v}
-                      </>
-                    ) : (
-                      v
-                    )}
-                  </span>
+                  {k === "customfield_10109" ||
+                  /epic\s*link|^эпик/i.test(name) ? (
+                    <button
+                      className="jf-v epic-field"
+                      style={{
+                        color:
+                          epicColors[v] ??
+                          (v === detail.epic_key ? detail.epic_color ?? undefined : undefined),
+                      }}
+                      title={v}
+                      onClick={() => onOpenTask?.(v)}
+                    >
+                      <span className="epic-field-sum">
+                        {v === detail.epic_key ? detail.epic_summary || v : v}
+                      </span>
+                      <span className="epic-field-key">{v}</span>
+                    </button>
+                  ) : (
+                    <span className="jf-v" title={v}>
+                      {["reporter", "creator", "assignee"].includes(k) ||
+                      /создатель|исполнитель|автор/i.test(name) ? (
+                        <>
+                          <Avatar name={v} />
+                          {v}
+                        </>
+                      ) : (
+                        v
+                      )}
+                    </span>
+                  )}
                 </div>
               ))}
             </div>

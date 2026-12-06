@@ -2152,3 +2152,31 @@ body.popover-mode #root {
   vertical-align: middle;
   margin-right: 5px;
 }
+
+.epic-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+.epic-field-sum {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.epic-field-key {
+  color: var(--t3);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 10px;
+}
+.epic-field:hover .epic-field-sum {
+  text-decoration: underline;
+}
