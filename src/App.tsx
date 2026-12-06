@@ -16,7 +16,7 @@ import DetailPane from "./ui/DetailPane";
 import Digest from "./ui/Digest";
 import { BoardView, MatrixView } from "./ui/views";
 import ListPane, { jiraColor, jiraLabel, projectColor } from "./ui/ListPane";
-import ListHeader from "./ui/ListHeader";
+import ListHeader, { type SortDirection, type SortKey } from "./ui/ListHeader";
 import { nextSelection } from "./ui/selection";
 import Mark from "./ui/Mark";
 import SettingsSheet from "./ui/SettingsSheet";
@@ -28,6 +28,24 @@ import "./ui/styles/shell.css";
 import "./ui/styles/panes.css";
 
 const messageOf = (e: unknown) => String(e).replace(/^Error:\s*/, "");
+
+const PRIORITY_RANK: Record<string, number> = {
+  highest: 5,
+  critical: 5,
+  высокий: 4,
+  high: 4,
+  medium: 3,
+  средний: 3,
+  normal: 3,
+  low: 2,
+  низкий: 2,
+  lowest: 1,
+};
+
+function priorityRank(value?: string | null): number {
+  if (!value) return 0;
+  return PRIORITY_RANK[value.trim().toLowerCase()] ?? 0;
+}
 
 function formatSyncTime(timestamp: number | null): string {
   if (!timestamp) return "";
@@ -72,6 +90,8 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [showDone, setShowDone] = useState(false);
+  const [sortKey, setSortKey] = useState<SortKey>("updated");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [syncProgress, setSyncProgress] = useState<SyncProgress | null>(null);
   const [lastSyncAt, setLastSyncAt] = useState<number | null>(() => {
     try {
@@ -388,7 +408,32 @@ export default function App() {
           `${r.key} ${r.title}`.toLowerCase().includes(appliedQuery.toLowerCase()),
         )
       : review;
-  const visibleRows = showReview ? reviewRows : rows;
+  const visibleRows = useMemo(() => {
+    const base = showReview ? reviewRows : rows;
+    const direction = sortDirection === "asc" ? 1 : -1;
+    return [...base].sort((a, b) => {
+      let result = 0;
+      if (sortKey === "updated") {
+        result = Date.parse(a.updated) - Date.parse(b.updated);
+      } else if (sortKey === "priority") {
+        result = priorityRank(a.priority) - priorityRank(b.priority);
+      } else {
+        if (!a.assignee && b.assignee) return 1;
+        if (a.assignee && !b.assignee) return -1;
+        result = (a.assignee ?? "").localeCompare(b.assignee ?? "", "ru");
+      }
+      return result * direction;
+    });
+  }, [rows, reviewRows, showReview, sortKey, sortDirection]);
+
+  const onSort = (key: SortKey) => {
+    if (key === sortKey) {
+      setSortDirection((direction) => (direction === "asc" ? "desc" : "asc"));
+    } else {
+      setSortKey(key);
+      setSortDirection(key === "assignee" ? "asc" : "desc");
+    }
+  };
   const showDigest =
     mode === "list" && !appliedQuery && !showReview && !project && !jira && !board;
 
@@ -666,6 +711,9 @@ export default function App() {
               : undefined
           }
           board={Boolean(board)}
+          sortKey={sortKey}
+          sortDirection={sortDirection}
+          onSort={onSort}
         />
         <div className="list-wrap">
           {mode === "list" && (

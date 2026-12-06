@@ -54,6 +54,15 @@ export function listSubtitle({
   return `${weekdayDate(date)} · ${tail}`;
 }
 
+export type SortKey = "updated" | "priority" | "assignee";
+export type SortDirection = "asc" | "desc";
+
+const SORT_LABELS: Record<SortKey, string> = {
+  updated: "Дата",
+  priority: "Приоритет",
+  assignee: "Исполнитель",
+};
+
 export default function ListHeader({
   title,
   count,
@@ -63,6 +72,9 @@ export default function ListHeader({
   date = new Date(),
   boards,
   board = false,
+  sortKey,
+  sortDirection,
+  onSort,
 }: {
   title: string;
   count: number;
@@ -72,6 +84,9 @@ export default function ListHeader({
   date?: Date;
   boards?: number;
   board?: boolean;
+  sortKey?: SortKey;
+  sortDirection?: SortDirection;
+  onSort?: (key: SortKey) => void;
 }) {
   return (
     <div className="list-h">
@@ -79,6 +94,29 @@ export default function ListHeader({
       <div className="s">
         {listSubtitle({ count, updatedAt, search, scoped, date, boards, board })}
       </div>
+      {sortKey && onSort && (
+        <div className="list-sort" aria-label="Сортировка списка">
+          <span>Сортировка</span>
+          {(Object.keys(SORT_LABELS) as SortKey[]).map((key) => (
+            <button
+              key={key}
+              className={sortKey === key ? "on" : ""}
+              onClick={() => onSort(key)}
+              aria-pressed={sortKey === key}
+              title={
+                sortKey === key
+                  ? "Изменить направление сортировки"
+                  : `Сортировать по: ${SORT_LABELS[key].toLowerCase()}`
+              }
+            >
+              {SORT_LABELS[key]}
+              {sortKey === key && (
+                <span className="sort-arrow">{sortDirection === "asc" ? "↑" : "↓"}</span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
